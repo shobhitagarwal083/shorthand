@@ -8,7 +8,7 @@
  * Keeping one traversal here means those three cannot drift apart.
  */
 
-import type { Drug, Note, NoteValue, Span } from "./types";
+import { DRUG_FIELDS, type Drug, type DrugField, type DrugFieldKey, type Note, type Span } from "./types";
 
 export type SectionKey =
   | "complaints"
@@ -44,7 +44,7 @@ export interface CitableItem {
  * first and what a search for this drug has to match.
  */
 const drugText = (drug: Drug): string =>
-  [drug.name, ...drugFields(drug).map((f) => f.value)]
+  DRUG_FIELDS.map((key) => drug[key].value)
     .filter((v) => v.stated)
     .map((v) => (v.stated ? v.text : ""))
     .join(" ");
@@ -60,9 +60,24 @@ export function citableItems(note: Note): CitableItem[] {
   }
   for (const drug of note.rx) {
     items.push({ id: drug.id, section: "rx", text: drugText(drug), provenance: drug.provenance });
+    // Each field is separately citable, so clicking "5 ml" shows where the
+    // 5 ml was said rather than where the prescription was said.
+    for (const key of DRUG_FIELDS) {
+      const field = drug[key];
+      if (!field.value.stated) continue;
+      items.push({
+        id: fieldId(drug.id, key),
+        section: "rx",
+        text: field.value.text,
+        provenance: field.provenance,
+      });
+    }
   }
   return items;
 }
+
+/** The citable id of one field of one drug, e.g. "rx1.strength". */
+export const fieldId = (drugId: string, key: DrugFieldKey): string => `${drugId}.${key}`;
 
 /** The spans to highlight for a given item id, or none if the id is unknown. */
 export function provenanceOf(note: Note, id: string | null): Span[] {
@@ -70,24 +85,34 @@ export function provenanceOf(note: Note, id: string | null): Span[] {
   return citableItems(note).find((item) => item.id === id)?.provenance ?? [];
 }
 
+/** What a doctor calls each field when they are checking it. */
+export const FIELD_LABELS: Record<DrugFieldKey, string> = {
+  name: "drug name",
+  strength: "dose",
+  frequency: "frequency",
+  duration: "duration",
+  route: "route",
+};
+
 /**
- * A drug as the four things a prescription has to say, in the order a doctor
- * reads them. Route is deliberately last and unlabelled-looking: it is almost
- * always oral and almost never the thing being checked.
+ * A drug as the four things a prescription has to say after its name, in the
+ * order a doctor reads them. Route is deliberately last: it is almost always
+ * oral and almost never the thing being checked.
  */
-export function drugFields(drug: Drug): Array<{ key: string; label: string; value: NoteValue }> {
-  return [
-    { key: "strength", label: "dose", value: drug.strength },
-    { key: "frequency", label: "frequency", value: drug.frequency },
-    { key: "duration", label: "duration", value: drug.duration },
-    { key: "route", label: "route", value: drug.route },
-  ];
+export function drugFields(
+  drug: Drug,
+): Array<{ key: DrugFieldKey; label: string; field: DrugField }> {
+  return (["strength", "frequency", "duration", "route"] as const).map((key) => ({
+    key,
+    label: FIELD_LABELS[key],
+    field: drug[key],
+  }));
 }
 
 /** The fields of a prescription that were never stated. Drives the flags. */
 export const unstatedFields = (drug: Drug): string[] =>
   drugFields(drug)
-    .filter((f) => !f.value.stated)
+    .filter((f) => !f.field.value.stated)
     .map((f) => f.label);
 
 /** True when the note has nothing in it at all. */

@@ -62,19 +62,50 @@ export interface NoteLine {
 }
 
 /**
+ * One field of a prescription: what was said, and where it was said.
+ *
+ * Provenance sits on the field rather than on the drug because the question a
+ * doctor needs answered is never "where did this prescription come from" - it
+ * is "where did this *dose* come from". A drug-level citation cannot answer
+ * that, and the two failures that matter both hide inside it: a dose the model
+ * invented, and a dose the doctor stated that the model dropped.
+ */
+export interface DrugField {
+  value: NoteValue;
+  /**
+   * Empty when nothing was stated - and also when something was stated but the
+   * citation for it could not be found, which is a different thing entirely
+   * and is flagged as such.
+   */
+  provenance: Span[];
+}
+
+export const absentField = (): DrugField => ({ value: notStated, provenance: [] });
+
+export const statedField = (text: string, provenance: Span[] = []): DrugField => ({
+  value: stated(text),
+  provenance,
+});
+
+/**
  * A prescribed drug. Each field is independently absent-able, because a doctor
  * saying "start him on Augmentin" has stated a name and nothing else, and the
  * note must show exactly that much.
  */
 export interface Drug {
   id: string;
-  name: NoteValue;
-  strength: NoteValue;
-  frequency: NoteValue;
-  duration: NoteValue;
-  route: NoteValue;
+  name: DrugField;
+  strength: DrugField;
+  frequency: DrugField;
+  duration: DrugField;
+  route: DrugField;
+  /** The whole prescription, for the row-level click. */
   provenance: Span[];
 }
+
+/** The fields of a prescription, in the order a doctor reads them. */
+export const DRUG_FIELDS = ["name", "strength", "frequency", "duration", "route"] as const;
+export type DrugFieldKey = (typeof DRUG_FIELDS)[number];
 
 export interface Note {
   complaints: NoteLine[];

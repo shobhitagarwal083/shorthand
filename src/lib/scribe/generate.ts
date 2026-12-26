@@ -9,9 +9,11 @@
 import { ModelError } from "../model/types";
 import type { ModelClient } from "../model/client";
 import {
+  absentField,
   notStated,
   stated,
   type Drug,
+  type DrugField,
   type Evidence,
   type Note,
   type NoteLine,
@@ -21,7 +23,7 @@ import {
 import { citableItems } from "../note";
 import { deriveFlags } from "./flags";
 import { resolveQuotes } from "./resolve";
-import { parseRawNote, type RawDrug, type RawLine, type RawNote } from "./schema";
+import { parseRawNote, type RawDrug, type RawField, type RawLine, type RawNote } from "./schema";
 import {
   buildUserMessage,
   MAX_OUTPUT_TOKENS,
@@ -100,7 +102,7 @@ export async function generateNote({
 
   return {
     note,
-    flags: deriveFlags(note),
+    flags: deriveFlags(note, evidence),
     evidence,
     metrics: {
       generationMs,
@@ -131,17 +133,31 @@ function assemble(raw: RawNote, transcript: string): Note {
         provenance: resolveQuotes(transcript, line.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
       }));
 
+  /**
+   * A field keeps its own citation. A stated value whose quote resolves to
+   * nothing keeps the value and loses the provenance, which is the honest
+   * record of what happened: the model said it and could not show where.
+   */
+  const field = (raw: RawField): DrugField => {
+    const text = raw.text?.trim();
+    if (!text) return absentField();
+    return {
+      value: stated(text),
+      provenance: resolveQuotes(transcript, raw.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+    };
+  };
+
   const drugs = (items: RawDrug[]): Drug[] =>
     items
       // A prescription with no name and no fields at all is noise, not absence.
-      .filter((drug) => drug.name !== null || drug.strength !== null || drug.frequency !== null)
+      .filter((drug) => drug.name.text !== null || drug.strength.text !== null || drug.frequency.text !== null)
       .map((drug, index) => ({
         id: `rx${index + 1}`,
-        name: value(drug.name),
-        strength: value(drug.strength),
-        frequency: value(drug.frequency),
-        duration: value(drug.duration),
-        route: value(drug.route),
+        name: field(drug.name),
+        strength: field(drug.strength),
+        frequency: field(drug.frequency),
+        duration: field(drug.duration),
+        route: field(drug.route),
         provenance: resolveQuotes(transcript, drug.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
       }));
 

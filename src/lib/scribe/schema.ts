@@ -24,12 +24,19 @@ export interface RawLine {
   quotes: string[];
 }
 
+/** One prescription field as the model returns it: a value and its citation. */
+export interface RawField {
+  text: string | null;
+  quotes: string[];
+}
+
 export interface RawDrug {
-  name: string | null;
-  strength: string | null;
-  frequency: string | null;
-  duration: string | null;
-  route: string | null;
+  name: RawField;
+  strength: RawField;
+  frequency: RawField;
+  duration: RawField;
+  route: RawField;
+  /** The whole prescription, for the row-level citation. */
   quotes: string[];
 }
 
@@ -67,8 +74,25 @@ const lineObject = () => ({
 
 const lineArray = (description: string) => ({ type: "array", description, items: lineObject() });
 
-/** Nullable string: null is the only way to say a field was never stated. */
-const absentable = (description: string) => ({ type: ["string", "null"], description });
+/**
+ * A prescription field: a value that may be null, and the words that stated
+ * it. The quote is what makes a dose checkable without reading the transcript
+ * - and what makes an invented one detectable, since a dose nobody said has
+ * nothing to quote.
+ */
+const absentable = (description: string) => ({
+  type: "object",
+  additionalProperties: false,
+  required: ["text", "quotes"],
+  properties: {
+    text: { type: ["string", "null"], description },
+    quotes: {
+      type: "array",
+      description: "The exact words of the transcript that state this field, and nothing wider.",
+      items: { type: "string" },
+    },
+  },
+});
 
 export const NOTE_SCHEMA = {
   name: "opd_note",
@@ -163,19 +187,48 @@ const asLines = (value: unknown, path: string): RawLine[] =>
     ? []
     : asArray(value, path).map((line, i) => asLine(line, `${path}[${i}]`));
 
+const EMPTY_FIELD: RawField = { text: null, quotes: [] };
+
+/**
+ * A prescription field, in either shape the model actually produces.
+ *
+ * `{text, quotes}` is what is asked for. A bare string is the older, flatter
+ * shape it still falls back to under load, and it is accepted rather than
+ * rejected - but with no quotes, so it renders uncited and is flagged as a
+ * value with nothing behind it. Tolerating the shape is not the same as
+ * trusting the value, and the difference is the whole point.
+ */
+const asField = (value: unknown, path: string): RawField => {
+  if (value === null || value === undefined) return EMPTY_FIELD;
+  if (typeof value === "string") return { text: value, quotes: [] };
+
+  const object = asObject(value, path);
+  return {
+    text: asNullableString(object.text, `${path}.text`),
+    quotes: asQuotes(object.quotes, `${path}.quotes`),
+  };
+};
+
 const asDrug = (value: unknown, path: string): RawDrug => {
   // As with a line: a bare string becomes a named drug with nothing else
   // stated and nothing behind it, which is both true and visibly flagged.
   if (typeof value === "string") {
-    return { name: value, strength: null, frequency: null, duration: null, route: null, quotes: [] };
+    return {
+      name: { text: value, quotes: [] },
+      strength: EMPTY_FIELD,
+      frequency: EMPTY_FIELD,
+      duration: EMPTY_FIELD,
+      route: EMPTY_FIELD,
+      quotes: [],
+    };
   }
   const object = asObject(value, path);
   return {
-    name: asNullableString(object.name, `${path}.name`),
-    strength: asNullableString(object.strength, `${path}.strength`),
-    frequency: asNullableString(object.frequency, `${path}.frequency`),
-    duration: asNullableString(object.duration, `${path}.duration`),
-    route: asNullableString(object.route, `${path}.route`),
+    name: asField(object.name, `${path}.name`),
+    strength: asField(object.strength, `${path}.strength`),
+    frequency: asField(object.frequency, `${path}.frequency`),
+    duration: asField(object.duration, `${path}.duration`),
+    route: asField(object.route, `${path}.route`),
     quotes: asQuotes(object.quotes, `${path}.quotes`),
   };
 };

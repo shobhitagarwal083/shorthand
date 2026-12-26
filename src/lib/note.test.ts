@@ -1,34 +1,48 @@
 import { describe, expect, it } from "vitest";
 import { citableItems, drugFields, isEmptyNote, provenanceOf, unstatedFields } from "./note";
 import { paediatricFeverNote } from "./fixtures";
-import { emptyNote, notStated, stated, type Drug } from "./types";
+import { DRUG_FIELDS, absentField, emptyNote, stated, statedField, type Drug } from "./types";
 
 const note = paediatricFeverNote;
 
 const drug = (over: Partial<Drug> = {}): Drug => ({
   id: "d",
-  name: stated("ORS"),
-  strength: notStated,
-  frequency: notStated,
-  duration: notStated,
-  route: stated("oral"),
+  name: statedField("ORS"),
+  strength: absentField(),
+  frequency: absentField(),
+  duration: absentField(),
+  route: statedField("oral"),
   provenance: [],
   ...over,
 });
 
 describe("citableItems", () => {
-  it("covers every line and every drug, and nothing twice", () => {
+  it("covers every line, every drug and every stated drug field, and nothing twice", () => {
     const items = citableItems(note);
+    const statedDrugFields = note.rx.reduce(
+      (sum, drug) => sum + DRUG_FIELDS.filter((key) => drug[key].value.stated).length,
+      0,
+    );
     const expected =
       note.complaints.length +
       note.history.length +
       note.examination.length +
       note.diagnosis.length +
       note.advice.length +
-      note.rx.length;
+      note.rx.length +
+      statedDrugFields;
 
     expect(items).toHaveLength(expected);
     expect(new Set(items.map((i) => i.id)).size).toBe(expected);
+  });
+
+  it("makes a dose citable on its own, not only through its prescription", () => {
+    // The question a doctor asks is "where did this dose come from", and a
+    // prescription-level citation cannot answer it.
+    const dose = citableItems(note).find((i) => i.id === "rx1.strength");
+    expect(dose?.text).toBe("5 ml");
+    expect(dose?.provenance).toEqual(note.rx[0].strength.provenance);
+    expect(dose?.provenance).not.toEqual(note.rx[0].provenance);
   });
 
   it("flattens a drug into the text a doctor would read", () => {

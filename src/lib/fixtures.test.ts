@@ -84,11 +84,11 @@ describe("the worked example", () => {
   it("leaves a drug's unstated fields absent rather than filling them", () => {
     // The doctor said "aur ORS dijiye" and nothing else. Dose, frequency and
     // duration were never spoken, so none of them may carry a value.
-    const ors = note.rx.find((d) => d.name.stated && d.name.text === "ORS");
+    const ors = note.rx.find((d) => d.name.value.stated && d.name.value.text === "ORS");
     expect(ors).toBeDefined();
-    expect(ors!.strength.stated).toBe(false);
-    expect(ors!.frequency.stated).toBe(false);
-    expect(ors!.duration.stated).toBe(false);
+    expect(ors!.strength.value.stated).toBe(false);
+    expect(ors!.frequency.value.stated).toBe(false);
+    expect(ors!.duration.value.stated).toBe(false);
   });
 
   it("raises a flag for the drug it could not complete", () => {

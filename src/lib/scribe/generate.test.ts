@@ -56,37 +56,37 @@ describe("generateNote", () => {
       ...emptyRaw,
       rx: [
         {
-          name: "ORS",
-          strength: null,
-          frequency: null,
-          duration: null,
-          route: null,
+          name: { text: "ORS", quotes: ["ORS"] },
+          strength: { text: null, quotes: [] },
+          frequency: { text: null, quotes: [] },
+          duration: { text: null, quotes: [] },
+          route: { text: null, quotes: [] },
           quotes: ["और ORS दीजिए"],
         },
       ],
     });
 
     const ors = result.note.rx[0];
-    expect(ors.name).toEqual({ stated: true, text: "ORS" });
-    expect(ors.strength.stated).toBe(false);
-    expect(ors.duration.stated).toBe(false);
+    expect(ors.name.value).toEqual({ stated: true, text: "ORS" });
+    expect(ors.strength.value.stated).toBe(false);
+    expect(ors.duration.value.stated).toBe(false);
 
     const flag = result.flags.find((f) => f.targetId === ors.id);
     expect(flag?.severity).toBe("warning");
     expect(flag?.message).toBe("ORS prescribed with no dose and no duration stated.");
   });
 
-  it("raises no flag for a prescription that is complete", async () => {
+  it("raises no flag for a prescription that is complete and cited", async () => {
     const result = await run({
       ...emptyRaw,
       rx: [
         {
-          name: "Syr. Calpol",
-          strength: "5 ml",
-          frequency: "TDS",
-          duration: "3 days",
-          route: "oral",
-          quotes: ["Syrup Calpol, 5 ml"],
+          name: { text: "Syr. Calpol", quotes: ["Syrup Calpol"] },
+          strength: { text: "5 ml", quotes: ["5 ml"] },
+          frequency: { text: "TDS", quotes: ["दिन में तीन बार"] },
+          duration: { text: "3 days", quotes: ["दिन में तीन बार"] },
+          route: { text: "oral", quotes: ["Syrup"] },
+          quotes: ["Syrup Calpol, 5 ml, दिन में तीन बार"],
         },
       ],
     });
@@ -196,8 +196,115 @@ describe("when the model returns the wrong shape for one line", () => {
   it("keeps a drug that came back as a bare string, with nothing else stated", async () => {
     const result = await run({ ...bare, history: [], rx: ["Tab Pregabalin 75"] });
     const drug = result.note.rx[0];
-    expect(drug.name).toEqual({ stated: true, text: "Tab Pregabalin 75" });
-    expect(drug.strength.stated).toBe(false);
+    expect(drug.name.value).toEqual({ stated: true, text: "Tab Pregabalin 75" });
+    expect(drug.strength.value.stated).toBe(false);
     expect(drug.provenance).toEqual([]);
+  });
+});
+
+
+describe("per-field provenance", () => {
+  const drug = (over: Record<string, unknown>) => ({
+    ...emptyRaw,
+    rx: [
+      {
+        name: { text: "Syr. Calpol", quotes: ["Syrup Calpol"] },
+        strength: { text: null, quotes: [] },
+        frequency: { text: null, quotes: [] },
+        duration: { text: null, quotes: [] },
+        route: { text: null, quotes: [] },
+        quotes: ["Syrup Calpol, 5 ml, दिन में तीन बार"],
+        ...over,
+      },
+    ],
+  });
+
+  it("gives each field its own spans, pointing at its own words", async () => {
+    const result = await run(
+      drug({ strength: { text: "5 ml", quotes: ["5 ml"] } }),
+    );
+    const span = result.note.rx[0].strength.provenance[0];
+    expect(TRANSCRIPT.slice(span.start, span.end)).toBe("5 ml");
+  });
+
+  it("flags a dose the model stated but could not quote", async () => {
+    // The invented case. A dose nobody spoke has nothing to cite.
+    const result = await run(
+      drug({ strength: { text: "500 mg", quotes: ["पाँच सौ मिलीग्राम"] } }),
+    );
+    const field = result.note.rx[0].strength;
+    expect(field.value).toEqual({ stated: true, text: "500 mg" });
+    expect(field.provenance, "a dose nobody said must cite nothing").toEqual([]);
+
+    const flag = result.flags.find((f) => f.id === "unsupported-rx1.strength");
+    expect(flag?.severity).toBe("danger");
+    expect(flag?.message).toContain("500 mg");
+    expect(flag?.message).toContain("not in the transcript");
+  });
+
+  it("flags a figure the doctor said that reached no field", async () => {
+    // The dropped case, and the dangerous one: nothing about this note looks
+    // wrong. The drug is real, the citation resolves, every stated field is
+    // true. Only the missing 5 gives it away.
+    const result = await run(drug({}));
+    const flag = result.flags.find((f) => f.id === "unaccounted-rx1");
+    expect(flag?.severity).toBe("danger");
+    expect(flag?.message).toContain('"5"');
+    expect(flag?.message).toContain("Check the dose");
+  });
+
+  it("stays quiet when every figure in the source is accounted for", async () => {
+    const result = await run(
+      drug({
+        strength: { text: "5 ml", quotes: ["5 ml"] },
+        duration: { text: "3 days", quotes: ["दिन में तीन बार"] },
+      }),
+    );
+    expect(result.flags.filter((f) => f.id.startsWith("unaccounted"))).toEqual([]);
+  });
+
+  it("does not also give the vaguer warning when it has named the figure", async () => {
+    // Two flags on one prescription is one flag nobody reads.
+    const result = await run(drug({}));
+    expect(result.flags.filter((f) => f.targetId === "rx1")).toHaveLength(1);
+  });
+});
+
+describe("what the rails deliberately let through", () => {
+  it("does not flag an uncited route", async () => {
+    // Nobody says "oral" out loud, so checking it would fire on every syrup
+    // ever prescribed. A flag that cries wolf costs more than it catches.
+    const result = await run({
+      ...emptyRaw,
+      rx: [
+        {
+          name: { text: "Syr. Calpol", quotes: ["Syrup Calpol"] },
+          strength: { text: "5 ml", quotes: ["5 ml"] },
+          frequency: { text: "TDS", quotes: ["दिन में तीन बार"] },
+          duration: { text: "3 days", quotes: ["दिन में तीन बार"] },
+          route: { text: "oral", quotes: [] },
+          quotes: ["Syrup Calpol, 5 ml, दिन में तीन बार"],
+        },
+      ],
+    });
+    expect(result.flags).toEqual([]);
+  });
+
+  it("still flags an uncited dose on the same prescription", async () => {
+    // The point of the exemption is that it is an exemption, not a hole.
+    const result = await run({
+      ...emptyRaw,
+      rx: [
+        {
+          name: { text: "Syr. Calpol", quotes: ["Syrup Calpol"] },
+          strength: { text: "10 ml", quotes: [] },
+          frequency: { text: "TDS", quotes: ["दिन में तीन बार"] },
+          duration: { text: "3 days", quotes: ["दिन में तीन बार"] },
+          route: { text: "oral", quotes: [] },
+          quotes: ["Syrup Calpol, 5 ml, दिन में तीन बार"],
+        },
+      ],
+    });
+    expect(result.flags.map((f) => f.id)).toContain("unsupported-rx1.strength");
   });
 });

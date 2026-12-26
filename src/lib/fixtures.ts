@@ -19,7 +19,7 @@ import {
   type Note,
   type ScribeResult,
   type Span,
-  notStated,
+  absentField,
   stated,
 } from "./types";
 import { deriveFlags } from "./scribe/flags";
@@ -95,22 +95,27 @@ export const paediatricFeverNote: Note = {
   ],
   rx: [
     {
+      // Every field cites the words that state it, not the prescription as a
+      // whole. That is what lets a doctor check the dose without re-reading
+      // the sentence, and what makes a dose nobody spoke detectable.
       id: "rx1",
-      name: stated("Syr. Calpol"),
-      strength: stated("5 ml"),
-      frequency: stated("TDS"),
-      duration: stated("3 days"),
-      route: stated("oral"),
+      name: { value: stated("Syr. Calpol"), provenance: cite("Syrup Calpol") },
+      strength: { value: stated("5 ml"), provenance: cite("5 ml") },
+      frequency: { value: stated("TDS"), provenance: cite("दिन में तीन बार") },
+      duration: { value: stated("3 days"), provenance: cite("तीन दिन के लिए") },
+      // "Syrup" is what states the route. A syrup is given by mouth, and the
+      // word that says so is cited rather than the fact being assumed.
+      route: { value: stated("oral"), provenance: cite("Syrup") },
       provenance: cite("Syrup Calpol, 5 ml, दिन में तीन बार, तीन दिन के लिए"),
     },
     {
       // The doctor said the name and nothing else. The note says exactly that.
       id: "rx2",
-      name: stated("ORS"),
-      strength: notStated,
-      frequency: notStated,
-      duration: notStated,
-      route: stated("oral"),
+      name: { value: stated("ORS"), provenance: cite("ORS") },
+      strength: absentField(),
+      frequency: absentField(),
+      duration: absentField(),
+      route: { value: stated("oral"), provenance: cite("ORS") },
       provenance: cite("और ORS दीजिए"),
     },
   ],
@@ -124,7 +129,7 @@ export const paediatricFeverResult: ScribeResult = {
   note: paediatricFeverNote,
   // Derived, not hand-written. A fixture carrying its own copy of the flags
   // would keep passing after the real rule stopped producing them.
-  flags: deriveFlags(paediatricFeverNote),
+  flags: deriveFlags(paediatricFeverNote, paediatricFeverEvidence),
   metrics: {
     generationMs: 0,
     noteChars: 0,

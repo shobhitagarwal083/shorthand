@@ -47,6 +47,10 @@ A line you cannot quote is a line you must not write.
 **5. A prescription field is null unless it was spoken.**
 name, strength, frequency, duration and route are independent. "Start him on Augmentin" states a name and nothing else: every other field is null. Never fill one from another. Never convert a unit the doctor did not say.
 
+**Each prescription field quotes the words that state it, and only those.** strength quotes the dose and not the sentence around it: for "Syrup Calpol, 5 ml, din mein teen baar", strength quotes "5 ml", frequency quotes "din mein teen baar", and the drug's own quotes cover the whole instruction. A doctor checking the dose should land on the dose.
+
+This is also how a dose you were not given gets caught. If you cannot point at the words that state a field, that field was not stated: write null. Never quote a wider phrase to make a value look supported - a quote that does not state the field is worse than no quote, because it reads as evidence.
+
 Keep the drug as the doctor named it, strength included where the name carries one: "Tab Pan 40" is a name, not a name plus a 40 mg dose, and splitting it invents a dose that was never stated. strength is only a dose spoken separately from the name, like the "5 ml" in "Syrup Calpol, 5 ml".
 **A dose the doctor changed is prescribed at the new dose.** "Glycomet SR badhakar 1000 kar dete hain" prescribes 1000. Writing the 500 the patient came in on puts the old dose on today's prescription, and the patient goes home and keeps taking 500. The dose they arrived on belongs in history, as "k/c/o" or "on Glycomet SR 500 x3/12", never in rx.
 
@@ -76,7 +80,9 @@ followUp - when to come back or what to watch for. null if never stated.
 
 ## The exact JSON to return
 
-{"complaints":[{"text":"...","quotes":["..."]}],"history":[],"examination":[],"diagnosis":[],"rx":[{"name":"...","strength":null,"frequency":null,"duration":null,"route":null,"quotes":["..."]}],"advice":[],"followUp":{"text":null,"quotes":[]}}
+{"complaints":[{"text":"...","quotes":["..."]}],"history":[],"examination":[],"diagnosis":[],"advice":[],"rx":[{"name":{"text":"...","quotes":["..."]},"strength":{"text":null,"quotes":[]},"frequency":{"text":null,"quotes":[]},"duration":{"text":null,"quotes":[]},"route":{"text":null,"quotes":[]},"quotes":["..."]}],"followUp":{"text":null,"quotes":[]}}
+
+Every field of a drug is an object, never a bare value: {"text": ..., "quotes": [...]}. The drug also carries its own "quotes" for the prescription as a whole.
 
 All seven keys must be present every time. complaints, history, examination, diagnosis and advice are arrays of **objects**, each {text, quotes} - never an array of plain strings. rx is an array of drugs. followUp is a single {text, quotes}. Use null, never "" and never the string "not stated". Return the JSON and nothing else - no markdown fence, no commentary.
 

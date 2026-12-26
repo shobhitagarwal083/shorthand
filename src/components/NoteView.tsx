@@ -16,13 +16,7 @@
  */
 
 import { useMemo } from "react";
-import {
-  SECTION_LABELS,
-  drugFields,
-  isEmptyNote,
-  unstatedFields,
-  type SectionKey,
-} from "@/lib/note";
+import { SECTION_LABELS, drugFields, fieldId, isEmptyNote, type SectionKey } from "@/lib/note";
 import type { Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
 
 /** One letter per source, so provenance costs a line almost no width. */
@@ -93,7 +87,14 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props)
 
           <Section title={SECTION_LABELS.rx} lines={note.rx}>
             {note.rx.map((drug) => (
-              <DrugRow key={drug.id} drug={drug} kindOf={kindOf} {...row(drug.id)} />
+              <DrugRow
+                key={drug.id}
+                drug={drug}
+                kindOf={kindOf}
+                selectedId={selectedId}
+                flags={flagsFor.get(drug.id) ?? []}
+                onSelect={onSelect}
+              />
             ))}
           </Section>
 
@@ -166,6 +167,14 @@ function Section({
   );
 }
 
+interface DrugRowProps {
+  drug: Drug;
+  selectedId: string | null;
+  flags: Flag[];
+  onSelect: (id: string | null) => void;
+  kindOf: (span: Span) => EvidenceKind | undefined;
+}
+
 interface RowProps {
   selected: boolean;
   flags: Flag[];
@@ -182,34 +191,78 @@ function LineRow({ line, selected, flags, onSelect, kindOf }: RowProps & { line:
   );
 }
 
-function DrugRow({ drug, selected, flags, onSelect, kindOf }: RowProps & { drug: Drug }) {
-  const missing = unstatedFields(drug);
+/**
+ * A prescription row.
+ *
+ * Each field is its own control rather than text inside one big button,
+ * because the question a doctor asks of a prescription is about one field at
+ * a time: where did this *dose* come from. Clicking "5 ml" highlights the
+ * words that said 5 ml, not the whole sentence the drug appeared in.
+ */
+function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
+  const rowId = drug.id;
+  const name = drug.name.value;
+
   return (
-    <Row
-      selected={selected}
-      flags={flags}
-      onSelect={onSelect}
-      label={drug.name.stated ? drug.name.text : "unnamed drug"}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="text-[13.5px] font-medium leading-snug text-zinc-900">
-          {drug.name.stated ? drug.name.text : <NotStated label="drug name" />}
-        </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {drugFields(drug).map((field) =>
-            field.value.stated ? (
-              <span key={field.key} className="font-mono text-[12px] text-zinc-600">
+    <li>
+      <div
+        className={`border-l-2 px-2 py-1 transition-colors ${
+          selectedId?.startsWith(rowId) ? "border-amber-400 bg-amber-50" : "border-transparent"
+        }`}
+      >
+        <div className="flex items-start gap-2">
+          <button
+            type="button"
+            onClick={() => onSelect(selectedId === rowId ? null : rowId)}
+            aria-pressed={selectedId === rowId}
+            aria-label={`${name.stated ? name.text : "unnamed drug"} — show source`}
+            className="text-left text-[13.5px] font-medium leading-snug text-zinc-900 hover:underline"
+          >
+            {name.stated ? name.text : <NotStated label="drug name" />}
+          </button>
+          <Provenance provenance={drug.provenance} kindOf={kindOf} />
+        </div>
+
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {drugFields(drug).map(({ key, label, field }) => {
+            if (!field.value.stated) return <NotStated key={key} label={label} />;
+            const id = fieldId(rowId, key);
+            const unsupported = field.provenance.length === 0;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onSelect(selectedId === id ? null : id)}
+                aria-pressed={selectedId === id}
+                aria-label={`${label} ${field.value.text} — show source`}
+                title={unsupported ? `nothing in the evidence states this ${label}` : `show the source for this ${label}`}
+                className={`rounded-[3px] px-1 font-mono text-[12px] transition-colors ${
+                  unsupported
+                    ? "bg-red-100 text-red-800 ring-1 ring-red-300"
+                    : selectedId === id
+                      ? "bg-amber-200 text-zinc-900"
+                      : "text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
                 {field.value.text}
-              </span>
-            ) : (
-              <NotStated key={field.key} label={field.label} />
-            ),
-          )}
-        </span>
-      </span>
-      <Provenance provenance={drug.provenance} kindOf={kindOf} />
-      {missing.length > 0 ? <span className="sr-only">{missing.join(", ")} not stated</span> : null}
-    </Row>
+                {unsupported ? <span aria-hidden> ?</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {flags.map((flag) => (
+        <p
+          key={flag.id}
+          className={`ml-2 flex items-start gap-1.5 px-2 pb-1 text-[11.5px] ${
+            flag.severity === "danger" ? "text-red-700" : "text-amber-700"
+          }`}
+        >
+          <span aria-hidden>{flag.severity === "danger" ? "!" : "·"}</span>
+          <span>{flag.message}</span>
+        </p>
+      ))}
+    </li>
   );
 }
 

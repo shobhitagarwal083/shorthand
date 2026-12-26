@@ -7,21 +7,23 @@
  *
  * Deliberately narrow. A scribe that flags everything is a scribe whose flags
  * get ignored, and in a two-minute consultation an ignored flag is worse than
- * no flag because it cost a glance.
+ * no flag because it cost a glance. So each rule below earns its place by
+ * naming a specific thing to look at, never by hedging.
  */
 
-import { citableItems, drugFields, SECTION_LABELS } from "../note";
-import type { Flag, Note } from "../types";
+import { citableItems, drugFields, fieldId, SECTION_LABELS } from "../note";
+import type { Evidence, Flag, Note } from "../types";
+import { drugLabel, unaccountedFigures, unsupportedFields } from "./prescription";
 
 /** The fields whose absence makes a prescription unsafe to hand over. */
 const REQUIRED_FOR_SAFETY = ["dose", "duration"] as const;
 
-export function deriveFlags(note: Note): Flag[] {
+export function deriveFlags(note: Note, evidence: Evidence[] = []): Flag[] {
   const flags: Flag[] = [];
 
   // A line with nothing behind it is a line the model asserted on its own.
   for (const item of citableItems(note)) {
-    if (item.provenance.length > 0) continue;
+    if (item.provenance.length > 0 || item.id.includes(".")) continue;
     flags.push({
       id: `unsourced-${item.id}`,
       severity: "danger",
@@ -31,7 +33,7 @@ export function deriveFlags(note: Note): Flag[] {
   }
 
   for (const drug of note.rx) {
-    if (!drug.name.stated) {
+    if (!drug.name.value.stated) {
       flags.push({
         id: `unnamed-${drug.id}`,
         severity: "danger",
@@ -40,9 +42,34 @@ export function deriveFlags(note: Note): Flag[] {
       });
       continue;
     }
+    const name = drugLabel(drug);
+
+    // Invented: a value with no citation that resolves.
+    for (const field of unsupportedFields(drug)) {
+      flags.push({
+        id: `unsupported-${fieldId(drug.id, field.key)}`,
+        severity: "danger",
+        message: `${name}: "${field.text}" is not in the transcript. Nothing was said that states this ${field.label}.`,
+        targetId: drug.id,
+      });
+    }
+
+    // Dropped: the doctor said a figure that reached no field.
+    const figures = unaccountedFigures(drug, evidence);
+    if (figures.length > 0) {
+      const list = figures.map((f) => `"${f}"`).join(", ");
+      flags.push({
+        id: `unaccounted-${drug.id}`,
+        severity: "danger",
+        message: `${name}: the source says ${list}, which appears nowhere in this prescription. Check the dose.`,
+        targetId: drug.id,
+      });
+      // The generic "no dose stated" below would say less about the same drug.
+      continue;
+    }
 
     const missing = drugFields(drug)
-      .filter((f) => !f.value.stated)
+      .filter((f) => !f.field.value.stated)
       .map((f) => f.label)
       .filter((label): label is (typeof REQUIRED_FOR_SAFETY)[number] =>
         (REQUIRED_FOR_SAFETY as readonly string[]).includes(label),
@@ -52,9 +79,7 @@ export function deriveFlags(note: Note): Flag[] {
       flags.push({
         id: `incomplete-${drug.id}`,
         severity: "warning",
-        message: `${drug.name.text} prescribed with ${missing
-          .map((m) => `no ${m}`)
-          .join(" and ")} stated.`,
+        message: `${name} prescribed with ${missing.map((m) => `no ${m}`).join(" and ")} stated.`,
         targetId: drug.id,
       });
     }
