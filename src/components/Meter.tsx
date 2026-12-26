@@ -20,8 +20,16 @@ const TONE = {
   level: { bar: "bg-zinc-400", text: "text-zinc-700" },
 } as const;
 
-export function Meter({ metrics, flags }: { metrics: Metrics; flags: Flag[] }) {
-  const work = workload(metrics, flags);
+export function Meter({
+  metrics,
+  flags,
+  editingMs = 0,
+}: {
+  metrics: Metrics;
+  flags: Flag[];
+  editingMs?: number;
+}) {
+  const work = workload(metrics, flags, editingMs);
   const tone = TONE[work.net];
 
   // Two bars against the longer of the two, so the comparison is to scale.
@@ -69,8 +77,9 @@ export function Meter({ metrics, flags }: { metrics: Metrics; flags: Flag[] }) {
 
       <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
         Waiting {duration(work.waitingSeconds)} · reading {duration(work.readingSeconds)} ·
-        checking {work.checkingSeconds === 0 ? "nothing flagged" : duration(work.checkingSeconds)}.
-        Only the wait is measured; the rest are estimates, and &ldquo;by hand&rdquo; assumes you
+        checking {work.checkingSeconds === 0 ? "nothing flagged" : duration(work.checkingSeconds)}
+        {work.editingSeconds > 0 ? ` · correcting ${duration(work.editingSeconds)}` : null}. The
+        wait and any correcting are measured; reading and checking are estimates, and &ldquo;by hand&rdquo; assumes you
         would have written every line — so it flatters the scribe.{" "}
         <Link href="/assumptions" className="underline underline-offset-2 hover:text-zinc-700">
           The rates

@@ -11,7 +11,7 @@
  *
  * ## The arithmetic
  *
- *   added  = waiting + reading + checking
+ *   added  = waiting + reading + checking + editing
  *   saved  = writing - added            (negative means it cost more)
  *
  * ## What is measured and what is assumed
@@ -64,8 +64,17 @@ const SECONDS_PER_DANGER_FLAG = 15;
 const SECONDS_PER_WARNING_FLAG = 6;
 
 export interface Workload {
-  /** Measured. The only measured term here. */
+  /** Measured: how long the model took. */
   waitingSeconds: number;
+  /**
+   * Measured: how long the doctor actually spent correcting it.
+   *
+   * This is the number the AIG study is really about - correction time was
+   * what sank that deployment - and it is the one term here that is a
+   * stopwatch rather than a rate. It is counted from the moment an editor
+   * opens to the moment it closes.
+   */
+  editingSeconds: number;
   /** Estimated: reading the note closely enough to sign it. */
   readingSeconds: number;
   /** Estimated: resolving what the scribe flagged. */
@@ -80,8 +89,9 @@ export interface Workload {
   net: "saved" | "lost" | "level";
 }
 
-export function workload(metrics: Metrics, flags: Flag[]): Workload {
+export function workload(metrics: Metrics, flags: Flag[], editingMs = 0): Workload {
   const waitingSeconds = metrics.generationMs / 1000;
+  const editingSeconds = editingMs / 1000;
   const readingSeconds = metrics.noteChars / CHECK_READING_CHARS_PER_SECOND;
 
   const checkingSeconds = flags.reduce(
@@ -90,12 +100,13 @@ export function workload(metrics: Metrics, flags: Flag[]): Workload {
     0,
   );
 
-  const addedSeconds = waitingSeconds + readingSeconds + checkingSeconds;
+  const addedSeconds = waitingSeconds + readingSeconds + checkingSeconds + editingSeconds;
   const writingSeconds = metrics.handwrittenChars / HANDWRITING_CHARS_PER_SECOND;
   const savedSeconds = writingSeconds - addedSeconds;
 
   return {
     waitingSeconds,
+    editingSeconds,
     readingSeconds,
     checkingSeconds,
     addedSeconds,

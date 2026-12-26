@@ -88,3 +88,24 @@ describe("duration", () => {
     expect(duration(-95)).toBe("1m 35s");
   });
 });
+
+describe("editing time", () => {
+  it("counts correction against the scribe, because that is what sank the study", () => {
+    const clean = workload(metrics(), []);
+    const corrected = workload(metrics(), [], 40_000);
+    expect(corrected.editingSeconds).toBe(40);
+    expect(corrected.addedSeconds - clean.addedSeconds).toBeCloseTo(40);
+    expect(corrected.savedSeconds).toBeLessThan(clean.savedSeconds);
+  });
+
+  it("turns a win into a loss once enough correcting is done", () => {
+    // 3-5 minutes of typing against 7-10 minutes of editing is the finding
+    // this whole meter exists to be able to reproduce.
+    expect(workload(metrics({ noteChars: 300, handwrittenChars: 300 }), []).net).toBe("saved");
+    expect(workload(metrics({ noteChars: 300, handwrittenChars: 300 }), [], 120_000).net).toBe("lost");
+  });
+
+  it("is nothing when nothing was corrected", () => {
+    expect(workload(metrics(), []).editingSeconds).toBe(0);
+  });
+});
