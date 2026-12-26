@@ -13,6 +13,18 @@
  *     quoting does not need a reasoning trace and a doctor cannot spare the
  *     seconds, so it is switched off explicitly.
  *   - `402` is credits exhausted and must never be retried.
+ *
+ * And one found by probing the live API rather than by reading anything.
+ * **`response_format: json_schema` is unusable on this model for a schema
+ * like ours.** Given a nested array-of-objects schema it returns a perfectly
+ * valid, perfectly empty note - every array `[]`, every field `null` - and in
+ * one variant followed it with three thousand tokens of whitespace. Tried with
+ * `strict` true and false, with `anyOf` in place of `["string","null"]`, and
+ * with every description stripped: empty every time, while a flat
+ * array-of-strings schema worked. So the shape travels in the prompt and the
+ * request asks only for `json_object`, which extracts correctly in about a
+ * second. The response is validated hard on our side, which was always the
+ * plan and is now the only thing standing between the model and the note.
  */
 
 import {
@@ -56,12 +68,14 @@ export class SarvamClient implements ModelClient {
       top_p: 1,
       max_tokens: request.maxTokens,
       stream: false,
-      // Off, deliberately. See the file header.
-      reasoning_effort: null,
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: request.schema.name, strict: true, schema: request.schema.schema },
-      },
+      // Off, deliberately. See the file header. "none" rather than null: both
+      // report zero reasoning tokens here, but one probe with null came back
+      // having spent 2,949 of them, so the explicit value is the safer one.
+      reasoning_effort: "none",
+      // Not json_schema. See the file header. `request.schema` is still part
+      // of the interface and still describes the contract - a provider whose
+      // constrained decoding works can use it without anything else changing.
+      response_format: { type: "json_object" },
     };
 
     const response = await this.#post(body, request.signal);
