@@ -17,7 +17,7 @@
 
 import { useMemo } from "react";
 import { SECTION_LABELS, drugFields, fieldId, isEmptyNote, type SectionKey } from "@/lib/note";
-import type { Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
+import { DRUG_FIELDS, type Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
 
 /** One letter per source, so provenance costs a line almost no width. */
 const KIND_MARK: Record<EvidenceKind, { mark: string; title: string; className: string }> = {
@@ -261,6 +261,17 @@ function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
   const rowId = drug.id;
   const name = drug.name.value;
 
+  /**
+   * A prescription whose own citation did not resolve, but whose fields did,
+   * is not unsourced - every value on it can be traced. Showing the red "?"
+   * there put a no-source mark on a row with the dose, the frequency and the
+   * duration each cited beneath it.
+   */
+  const rowProvenance =
+    drug.provenance.length > 0
+      ? drug.provenance
+      : DRUG_FIELDS.flatMap((key) => drug[key].provenance);
+
   return (
     <li>
       <div
@@ -278,7 +289,7 @@ function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
           >
             {name.stated ? name.text : <NotStated label="drug name" />}
           </button>
-          <Provenance provenance={drug.provenance} kindOf={kindOf} />
+          <Provenance provenance={rowProvenance} kindOf={kindOf} />
         </div>
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">

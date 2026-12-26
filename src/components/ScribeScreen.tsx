@@ -18,14 +18,20 @@ import { EvidencePanel } from "./EvidencePanel";
 import { NoteView } from "./NoteView";
 import { ApiError, requestNote } from "@/lib/api";
 import { citableItems, provenanceOf } from "@/lib/note";
+import type { Sample } from "@/lib/samples";
 import type { ScribeResult } from "@/lib/types";
 
 type Screen =
   | { kind: "note"; result: ScribeResult; isSample: boolean }
   | { kind: "composing"; error: { message: string; retryable: boolean } | null; busy: boolean };
 
-export function ScribeScreen({ sample }: { sample: ScribeResult }) {
-  const [screen, setScreen] = useState<Screen>({ kind: "note", result: sample, isSample: true });
+export function ScribeScreen({ samples }: { samples: Sample[] }) {
+  const [screen, setScreen] = useState<Screen>({
+    kind: "note",
+    result: samples[0].result,
+    isSample: true,
+  });
+  const [sampleId, setSampleId] = useState<string>(samples[0].id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
@@ -35,10 +41,11 @@ export function ScribeScreen({ sample }: { sample: ScribeResult }) {
     setScreen({ kind: "composing", error: null, busy: false });
   };
 
-  const showSample = () => {
+  const showSample = (chosen: Sample) => {
     inFlight.current?.abort();
     setSelectedId(null);
-    setScreen({ kind: "note", result: sample, isSample: true });
+    setSampleId(chosen.id);
+    setScreen({ kind: "note", result: chosen.result, isSample: true });
   };
 
   const submit = async (transcript: string, images: File[]) => {
@@ -73,15 +80,28 @@ export function ScribeScreen({ sample }: { sample: ScribeResult }) {
           OPD scribe — point form, and every line shows where it came from
         </p>
         <nav className="ml-auto flex items-center gap-2">
-          {screen.kind === "note" && screen.isSample ? null : (
-            <button
-              type="button"
-              onClick={showSample}
-              className="rounded border border-zinc-300 px-2.5 py-1 text-[13px] text-zinc-700 hover:bg-zinc-50"
-            >
-              Sample
-            </button>
-          )}
+          <div className="flex items-center gap-1" role="group" aria-label="Worked examples">
+            {samples.map((entry) => {
+              const showing = screen.kind === "note" && screen.isSample && sampleId === entry.id;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => showSample(entry)}
+                  aria-pressed={showing}
+                  title={entry.blurb}
+                  aria-label={`${entry.title}: ${entry.blurb}`}
+                  className={`rounded border px-2.5 py-1 text-[13px] transition-colors ${
+                    showing
+                      ? "border-zinc-400 bg-zinc-100 font-medium text-zinc-900"
+                      : "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {entry.title}
+                </button>
+              );
+            })}
+          </div>
           {screen.kind === "composing" ? null : (
             <button
               type="button"
@@ -101,7 +121,13 @@ export function ScribeScreen({ sample }: { sample: ScribeResult }) {
               busy={screen.busy}
               error={screen.error}
               onSubmit={submit}
-              onCancel={screen.busy ? null : showSample}
+              onCancel={
+                // Cancelling goes back to whichever example they were on, not
+                // always the first one.
+                screen.busy
+                  ? null
+                  : () => showSample(samples.find((s) => s.id === sampleId) ?? samples[0])
+              }
             />
           ) : (
             <EvidencePanel

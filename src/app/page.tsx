@@ -1,11 +1,12 @@
 import { ScribeScreen } from "@/components/ScribeScreen";
-import { paediatricFeverResult } from "@/lib/fixtures";
+import { SAMPLES } from "@/lib/samples";
 
 /**
- * The page opens on the worked sample. It is rendered on the server from a
- * fixture, so the first thing anyone sees costs no credits and cannot fail;
- * only a transcript they paste themselves reaches the model.
+ * The page opens on a worked sample. The samples are rendered on the server
+ * from output captured earlier, so the first thing anyone sees costs no
+ * credits and cannot fail; only a consultation they bring themselves reaches
+ * the model.
  */
 export default function Home() {
-  return <ScribeScreen sample={paediatricFeverResult} />;
+  return <ScribeScreen samples={SAMPLES} />;
 }
