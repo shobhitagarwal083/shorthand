@@ -59,6 +59,16 @@ export interface NoteLine {
   text: string;
   /** Empty means the model asserted this without evidence. Always flagged. */
   provenance: Span[];
+  /**
+   * The doctor rewrote this themselves.
+   *
+   * It matters enough to be its own field rather than inferred from empty
+   * provenance, because the two mean opposite things. No provenance on a
+   * model's line is a failure worth a red flag; no provenance on a doctor's
+   * own words is simply correct, and flagging it would be the scribe telling
+   * the doctor their own correction is unsupported.
+   */
+  edited?: boolean;
 }
 
 /**
@@ -72,6 +82,8 @@ export interface NoteLine {
  */
 export interface DrugField {
   value: NoteValue;
+  /** The doctor set this value themselves. See NoteLine.edited. */
+  edited?: boolean;
   /**
    * Empty when nothing was stated - and also when something was stated but the
    * citation for it could not be found, which is a different thing entirely

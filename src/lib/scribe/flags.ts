@@ -35,10 +35,19 @@ export function deriveFlags(note: Note, evidence: Evidence[] = []): Flag[] {
       .map((drug) => drug.id),
   );
 
+  /** Lines the doctor rewrote. Their own words need no citation. */
+  const edited = new Set(
+    (["allergies", "complaints", "history", "examination", "diagnosis", "advice"] as const)
+      .flatMap((section) => note[section])
+      .filter((line) => line.edited)
+      .map((line) => line.id),
+  );
+
   // A line with nothing behind it is a line the model asserted on its own.
   for (const item of citableItems(note)) {
     if (item.provenance.length > 0 || item.id.includes(".")) continue;
     if (partlySourced.has(item.id)) continue;
+    if (edited.has(item.id)) continue;
     flags.push({
       id: `unsourced-${item.id}`,
       severity: "danger",

@@ -60,7 +60,9 @@ const CHECKED_FOR_SUPPORT = DRUG_FIELDS.filter((key) => key !== "route");
  */
 export const unsupportedFields = (drug: Drug) =>
   CHECKED_FOR_SUPPORT.filter(
-    (key) => drug[key].value.stated && drug[key].provenance.length === 0,
+    // A field the doctor typed needs no citation. Demanding one would mean
+    // flagging their own correction as unsupported.
+    (key) => !drug[key].edited && drug[key].value.stated && drug[key].provenance.length === 0,
   ).map((key) => ({
     key,
     label: FIELD_LABELS[key],
