@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
+/*
+ * Light only, on purpose.
+ *
+ * A clinical note is read on white and printed on white, the OPD it is read in
+ * is lit at daylight levels, and the one output this app has to get right -
+ * paper handed to a patient - has no dark variant. Pinning color-scheme keeps
+ * form controls and scrollbars from flipping underneath a fixed palette.
+ */
 :root {
+  color-scheme: light;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #18181b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/*
+ * Devanagari at 14px with tight leading is unreadable; the matras collide.
+ * The evidence panel sets this on the transcript rather than globally so the
+ * note itself stays dense.
+ */
+.evidence-text {
+  line-height: 2;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }

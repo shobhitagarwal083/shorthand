@@ -1,0 +1,302 @@
+"use client";
+
+/**
+ * The right half of the screen: the note.
+ *
+ * Every decision in here is a reaction to a specific finding from the
+ * deployment study in PLAN.md.
+ *
+ *   - Point form, never prose. Physicians in the study had no time to read a
+ *     long note and said the system was converting their language into its own.
+ *     Lines render as written: "Fever x2d, worse at night".
+ *   - Each line is a control, not a paragraph. Clicking it shows its source.
+ *   - A field nobody stated says so, in the place where a value would be. The
+ *     study's abandonment cases turned on history coming back altered; the only
+ *     defence is making a gap louder than a guess.
+ */
+
+import { useMemo } from "react";
+import {
+  SECTION_LABELS,
+  drugFields,
+  isEmptyNote,
+  unstatedFields,
+  type SectionKey,
+} from "@/lib/note";
+import type { Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
+
+/** One letter per source, so provenance costs a line almost no width. */
+const KIND_MARK: Record<EvidenceKind, { mark: string; title: string; className: string }> = {
+  transcript: { mark: "T", title: "from the transcript", className: "bg-zinc-200 text-zinc-700" },
+  image: { mark: "P", title: "from a photograph", className: "bg-sky-200 text-sky-900" },
+  form: { mark: "F", title: "entered on the form", className: "bg-emerald-200 text-emerald-900" },
+};
+
+interface Props {
+  note: Note;
+  flags: Flag[];
+  evidence: Evidence[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}
+
+export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props) {
+  const kindOf = useMemo(() => {
+    const map = new Map<string, EvidenceKind>();
+    for (const item of evidence) map.set(item.id, item.kind);
+    return (span: Span) => map.get(span.evidenceId);
+  }, [evidence]);
+
+  const flagsFor = useMemo(() => {
+    const map = new Map<string, Flag[]>();
+    for (const flag of flags) {
+      if (!flag.targetId) continue;
+      map.set(flag.targetId, [...(map.get(flag.targetId) ?? []), flag]);
+    }
+    return map;
+  }, [flags]);
+
+  const row = (id: string) => ({
+    selected: selectedId === id,
+    flags: flagsFor.get(id) ?? [],
+    onSelect: () => onSelect(selectedId === id ? null : id),
+  });
+
+  if (isEmptyNote(note)) {
+    return (
+      <section className="flex min-h-0 flex-col" aria-label="Note">
+        <NoteHeader />
+        <div className="flex flex-1 items-center justify-center px-6 py-10">
+          <p className="max-w-xs text-center text-sm text-zinc-500">
+            Nothing in this consultation could be turned into a note. Nothing has been invented to
+            fill it.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const lineSections: SectionKey[] = ["complaints", "history", "examination", "diagnosis"];
+
+  return (
+    <section className="flex min-h-0 flex-col" aria-label="Note">
+      <NoteHeader />
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="space-y-5">
+          {lineSections.map((section) => (
+            <Section key={section} title={SECTION_LABELS[section]} lines={note[section] as NoteLine[]}>
+              {(note[section] as NoteLine[]).map((line) => (
+                <LineRow key={line.id} line={line} kindOf={kindOf} {...row(line.id)} />
+              ))}
+            </Section>
+          ))}
+
+          <Section title={SECTION_LABELS.rx} lines={note.rx}>
+            {note.rx.map((drug) => (
+              <DrugRow key={drug.id} drug={drug} kindOf={kindOf} {...row(drug.id)} />
+            ))}
+          </Section>
+
+          <Section title={SECTION_LABELS.advice} lines={note.advice}>
+            {note.advice.map((line) => (
+              <LineRow key={line.id} line={line} kindOf={kindOf} {...row(line.id)} />
+            ))}
+          </Section>
+
+          <section>
+            <SectionTitle>{SECTION_LABELS.followUp}</SectionTitle>
+            {note.followUp.stated ? (
+              <p className="px-2 py-1 text-[13.5px] text-zinc-900">{note.followUp.text}</p>
+            ) : (
+              <p className="px-2 py-1">
+                <NotStated label="follow-up" />
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function NoteHeader() {
+  return (
+    <header className="flex items-baseline justify-between gap-3 border-b border-zinc-200 px-4 py-2.5">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Note</h2>
+      <p className="flex items-center gap-2 text-[11px] text-zinc-500">
+        <span>source</span>
+        {(Object.keys(KIND_MARK) as EvidenceKind[]).map((kind) => (
+          <span key={kind} className="flex items-center gap-1">
+            <Mark kind={kind} />
+            <span>{KIND_MARK[kind].title.replace(/^(from the|from a|entered on the) /, "")}</span>
+          </span>
+        ))}
+      </p>
+    </header>
+  );
+}
+
+const SectionTitle = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="mb-1 border-b border-zinc-100 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+    {children}
+  </h3>
+);
+
+/** A section with nothing in it is still printed, saying it is empty. */
+function Section({
+  title,
+  lines,
+  children,
+}: {
+  title: string;
+  lines: unknown[];
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <SectionTitle>{title}</SectionTitle>
+      {lines.length === 0 ? (
+        <p className="px-2 py-1">
+          <NotStated label={title.toLowerCase()} />
+        </p>
+      ) : (
+        <ul>{children}</ul>
+      )}
+    </section>
+  );
+}
+
+interface RowProps {
+  selected: boolean;
+  flags: Flag[];
+  onSelect: () => void;
+  kindOf: (span: Span) => EvidenceKind | undefined;
+}
+
+function LineRow({ line, selected, flags, onSelect, kindOf }: RowProps & { line: NoteLine }) {
+  return (
+    <Row selected={selected} flags={flags} onSelect={onSelect} label={line.text}>
+      <span className="text-[13.5px] leading-snug text-zinc-900">{line.text}</span>
+      <Provenance provenance={line.provenance} kindOf={kindOf} />
+    </Row>
+  );
+}
+
+function DrugRow({ drug, selected, flags, onSelect, kindOf }: RowProps & { drug: Drug }) {
+  const missing = unstatedFields(drug);
+  return (
+    <Row
+      selected={selected}
+      flags={flags}
+      onSelect={onSelect}
+      label={drug.name.stated ? drug.name.text : "unnamed drug"}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="text-[13.5px] font-medium leading-snug text-zinc-900">
+          {drug.name.stated ? drug.name.text : <NotStated label="drug name" />}
+        </span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {drugFields(drug).map((field) =>
+            field.value.stated ? (
+              <span key={field.key} className="font-mono text-[12px] text-zinc-600">
+                {field.value.text}
+              </span>
+            ) : (
+              <NotStated key={field.key} label={field.label} />
+            ),
+          )}
+        </span>
+      </span>
+      <Provenance provenance={drug.provenance} kindOf={kindOf} />
+      {missing.length > 0 ? <span className="sr-only">{missing.join(", ")} not stated</span> : null}
+    </Row>
+  );
+}
+
+function Row({
+  selected,
+  flags,
+  onSelect,
+  label,
+  children,
+}: {
+  selected: boolean;
+  flags: Flag[];
+  onSelect: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        aria-label={`${label} — show source`}
+        className={`flex w-full items-start gap-2 border-l-2 px-2 py-1 text-left transition-colors ${
+          selected
+            ? "border-amber-400 bg-amber-50"
+            : "border-transparent hover:border-zinc-300 hover:bg-zinc-50"
+        }`}
+      >
+        {children}
+      </button>
+      {flags.map((flag) => (
+        <p
+          key={flag.id}
+          className={`ml-2 flex items-start gap-1.5 px-2 pb-1 text-[11.5px] ${
+            flag.severity === "danger" ? "text-red-700" : "text-amber-700"
+          }`}
+        >
+          <span aria-hidden>{flag.severity === "danger" ? "!" : "·"}</span>
+          <span>{flag.message}</span>
+        </p>
+      ))}
+    </li>
+  );
+}
+
+const Mark = ({ kind }: { kind: EvidenceKind }) => (
+  <span
+    title={KIND_MARK[kind].title}
+    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] font-mono text-[10px] font-semibold ${KIND_MARK[kind].className}`}
+  >
+    {KIND_MARK[kind].mark}
+  </span>
+);
+
+/**
+ * A line the model asserted with nothing behind it. This is the one case the
+ * panel cannot explain, so it is marked in red rather than left looking like
+ * the others.
+ */
+const Unsourced = () => (
+  <span
+    title="no source — this line is not supported by any evidence"
+    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-red-200 font-mono text-[10px] font-semibold text-red-900"
+  >
+    ?
+  </span>
+);
+
+function Provenance({
+  provenance,
+  kindOf,
+}: {
+  provenance: Span[];
+  kindOf: (span: Span) => EvidenceKind | undefined;
+}) {
+  const kinds = [...new Set(provenance.map(kindOf).filter((k): k is EvidenceKind => Boolean(k)))];
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1 pt-0.5">
+      {kinds.length === 0 ? <Unsourced /> : kinds.map((kind) => <Mark key={kind} kind={kind} />)}
+    </span>
+  );
+}
+
+/** Absence, rendered where a value would have gone. */
+const NotStated = ({ label }: { label: string }) => (
+  <span className="rounded-[3px] bg-amber-100 px-1 py-px font-mono text-[11px] text-amber-800">
+    {label} not stated
+  </span>
+);
