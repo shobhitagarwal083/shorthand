@@ -9,7 +9,7 @@
 
 import { modelClient } from "@/lib/model";
 import { ModelError, type ModelFailure } from "@/lib/model/types";
-import { generateNote, InputError } from "@/lib/scribe/generate";
+import { generateNote, InputError, validateTranscript } from "@/lib/scribe/generate";
 import { callerKey, createRateLimiter } from "@/lib/ratelimit";
 
 /** Enough for an evaluator to try a handful of consultations; not a loop. */
@@ -54,7 +54,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await generateNote({ transcript, client: modelClient() });
+    // Order matters: the transcript is checked before a client is built, so a
+    // caller who sent nothing is told that, rather than being told the server
+    // is misconfigured and sent looking in the wrong place.
+    const text = validateTranscript(transcript);
+    const result = await generateNote({ transcript: text, client: modelClient() });
     return Response.json(result);
   } catch (error) {
     if (error instanceof InputError) {

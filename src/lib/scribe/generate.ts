@@ -49,12 +49,16 @@ export class InputError extends Error {
   }
 }
 
-export async function generateNote({
-  transcript,
-  client,
-  signal,
-  clock = () => Date.now(),
-}: GenerateOptions): Promise<ScribeResult> {
+/**
+ * Check the input before anything else happens.
+ *
+ * Exported so a caller can run it *before* constructing a model client. An
+ * empty transcript is the caller's mistake and has to be reported as that; if
+ * a missing API key is discovered first, the doctor is told the scribe is
+ * misconfigured when in fact they sent nothing, and goes looking in the wrong
+ * place. It is also the gate that stops a pointless request being paid for.
+ */
+export function validateTranscript(transcript: string): string {
   const text = transcript.trim();
   if (text.length === 0) {
     throw new InputError("There is no transcript to write a note from.");
@@ -64,6 +68,16 @@ export async function generateNote({
       `That transcript is ${text.length.toLocaleString()} characters. The limit is ${MAX_TRANSCRIPT_CHARS.toLocaleString()} — split the consultation.`,
     );
   }
+  return text;
+}
+
+export async function generateNote({
+  transcript,
+  client,
+  signal,
+  clock = () => Date.now(),
+}: GenerateOptions): Promise<ScribeResult> {
+  const text = validateTranscript(transcript);
 
   const evidence: Evidence[] = [
     { id: TRANSCRIPT_EVIDENCE_ID, kind: "transcript", label: "Consultation", text },
