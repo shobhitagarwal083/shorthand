@@ -6,6 +6,12 @@ A consultation in a busy Indian OPD runs two to six minutes, and a good part of
 that goes into writing. This is a documentation tool built for that constraint —
 and, more particularly, built against the known reasons scribes get abandoned.
 
+**Live: https://shorthand-delta.vercel.app** — three worked consultations are on
+the page when it opens, and they cost nothing to look at.
+
+**[ASSUMPTIONS.md](ASSUMPTIONS.md) is the one to read.** What was assumed, what
+was deliberately not built, what is wrong with it, and the adversarial testing.
+
 **[PLAN.md](PLAN.md) is the design document.** It carries the research the
 build rests on, the thesis, the scope, and what is deliberately not being built.
 
@@ -57,3 +63,8 @@ No real patient data is used anywhere in this project. Every transcript in the
 repository is synthetic. Nothing a user types into the hosted app is stored:
 there is no database and no persistence of any kind, which is a decision on
 principle rather than a shortcut for time.
+
+What a transcript *does* reach, and what Sarvam retains, is set out in
+[ASSUMPTIONS.md §6](ASSUMPTIONS.md) — including that uploaded images are kept by
+Sarvam for about eight days, which is why a real patient's strip should not go
+through this deployment.
