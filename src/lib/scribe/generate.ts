@@ -22,7 +22,7 @@ import {
 } from "../types";
 import { citableItems } from "../note";
 import { deriveFlags } from "./flags";
-import { resolveQuotes } from "./resolve";
+import { resolveQuotesAcross } from "./resolve";
 import { parseRawNote, type RawDrug, type RawField, type RawLine, type RawNote } from "./schema";
 import {
   buildUserMessage,
@@ -34,9 +34,18 @@ import {
 import { NOTE_SCHEMA } from "./schema";
 
 export const TRANSCRIPT_EVIDENCE_ID = "transcript";
+export const IMAGE_EVIDENCE_PREFIX = "image-";
+
+/** A photograph that has already been read, ready to become evidence. */
+export interface SourceDocument {
+  label: string;
+  text: string;
+}
 
 export interface GenerateOptions {
   transcript: string;
+  /** Text read off photographs, in the order the doctor added them. */
+  documents?: SourceDocument[];
   client: ModelClient;
   signal?: AbortSignal;
   /** Injected so tests can assert on the meter without sleeping. */
@@ -75,6 +84,7 @@ export function validateTranscript(transcript: string): string {
 
 export async function generateNote({
   transcript,
+  documents = [],
   client,
   signal,
   clock = () => Date.now(),
@@ -83,12 +93,18 @@ export async function generateNote({
 
   const evidence: Evidence[] = [
     { id: TRANSCRIPT_EVIDENCE_ID, kind: "transcript", label: "Consultation", text },
+    ...documents.map((doc, index) => ({
+      id: `${IMAGE_EVIDENCE_PREFIX}${index + 1}`,
+      kind: "image" as const,
+      label: doc.label,
+      text: doc.text,
+    })),
   ];
 
   const startedAt = clock();
   const completion = await client.complete({
     system: SYSTEM_PROMPT,
-    user: buildUserMessage(text),
+    user: buildUserMessage(text, evidence.slice(1)),
     schema: NOTE_SCHEMA,
     maxTokens: MAX_OUTPUT_TOKENS,
     temperature: TEMPERATURE,
@@ -97,7 +113,7 @@ export async function generateNote({
   const generationMs = clock() - startedAt;
 
   const raw = parseRawNote(completion.json);
-  const note = assemble(raw, text);
+  const note = assemble(raw, evidence);
   const noteChars = citableItems(note).reduce((sum, item) => sum + item.text.length, 0);
 
   return {
@@ -123,14 +139,14 @@ const value = (raw: string | null): NoteValue => {
   return text ? stated(text) : notStated;
 };
 
-function assemble(raw: RawNote, transcript: string): Note {
+function assemble(raw: RawNote, sources: Evidence[]): Note {
   const lines = (items: RawLine[], prefix: string): NoteLine[] =>
     items
       .filter((line) => line.text.trim().length > 0)
       .map((line, index) => ({
         id: `${prefix}${index + 1}`,
         text: line.text.trim(),
-        provenance: resolveQuotes(transcript, line.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+        provenance: resolveQuotesAcross(sources, line.quotes).spans,
       }));
 
   /**
@@ -143,7 +159,7 @@ function assemble(raw: RawNote, transcript: string): Note {
     if (!text) return absentField();
     return {
       value: stated(text),
-      provenance: resolveQuotes(transcript, raw.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+      provenance: resolveQuotesAcross(sources, raw.quotes).spans,
     };
   };
 
@@ -158,7 +174,7 @@ function assemble(raw: RawNote, transcript: string): Note {
         frequency: field(drug.frequency),
         duration: field(drug.duration),
         route: field(drug.route),
-        provenance: resolveQuotes(transcript, drug.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+        provenance: resolveQuotesAcross(sources, drug.quotes).spans,
       }));
 
   return {

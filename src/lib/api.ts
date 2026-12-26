@@ -21,14 +21,27 @@ export class ApiError extends Error {
 
 export async function requestNote(
   transcript: string,
+  images: File[] = [],
   signal?: AbortSignal,
 ): Promise<ScribeResult> {
+  // JSON while it is only words, multipart once there is a photograph. The
+  // simpler shape stays the common one, and stays curl-able.
+  const body =
+    images.length === 0
+      ? JSON.stringify({ transcript })
+      : (() => {
+          const form = new FormData();
+          form.append("transcript", transcript);
+          for (const image of images) form.append("image", image);
+          return form;
+        })();
+
   let response: Response;
   try {
     response = await fetch("/api/scribe", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transcript }),
+      headers: typeof body === "string" ? { "Content-Type": "application/json" } : undefined,
+      body,
       signal,
     });
   } catch {

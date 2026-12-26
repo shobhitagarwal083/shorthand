@@ -152,3 +152,57 @@ export function resolveQuotes(
     resolutions,
   };
 }
+
+/**
+ * Find one quote across every piece of evidence there is.
+ *
+ * The rule is the same one that governs a single source, applied one level
+ * up: report every place the words actually occur. If "500" is printed on the
+ * strip and also spoken in the room, both are highlighted, because both are
+ * true and picking one would be a guess dressed up as a citation.
+ *
+ * Exact matches shut out loose ones. A quote found character-for-character on
+ * the strip and only approximately in the transcript came from the strip, and
+ * mixing the two would add a highlight that is merely nearby.
+ */
+export function resolveAcross(
+  sources: Array<{ id: string; text: string }>,
+  rawQuote: string,
+): QuoteResolution | null {
+  const found = sources
+    .map((source) => resolveQuote(source.text, rawQuote, source.id))
+    .filter((hit): hit is QuoteResolution => hit !== null);
+  if (found.length === 0) return null;
+
+  const exact = found.filter((hit) => hit.exact);
+  const kept = exact.length > 0 ? exact : found;
+  const spans = kept.flatMap((hit) => hit.spans);
+
+  return {
+    quote: kept[0].quote,
+    spans,
+    ambiguous: spans.length > 1,
+    exact: kept[0].exact,
+  };
+}
+
+/** Resolve every quote on one line, against every piece of evidence. */
+export function resolveQuotesAcross(
+  sources: Array<{ id: string; text: string }>,
+  quotes: string[],
+): ResolvedQuotes {
+  const resolutions: QuoteResolution[] = [];
+  const unresolved: string[] = [];
+
+  for (const quote of quotes) {
+    const resolution = resolveAcross(sources, quote);
+    if (resolution) resolutions.push(resolution);
+    else if (quote.trim().length > 0) unresolved.push(quote.trim());
+  }
+
+  return {
+    spans: resolutions.flatMap((r) => r.spans),
+    resolutions,
+    unresolved,
+  };
+}

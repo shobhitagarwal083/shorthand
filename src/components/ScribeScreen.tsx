@@ -41,14 +41,14 @@ export function ScribeScreen({ sample }: { sample: ScribeResult }) {
     setScreen({ kind: "note", result: sample, isSample: true });
   };
 
-  const submit = async (transcript: string) => {
+  const submit = async (transcript: string, images: File[]) => {
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
 
     setScreen({ kind: "composing", error: null, busy: true });
     try {
-      const result = await requestNote(transcript, controller.signal);
+      const result = await requestNote(transcript, images, controller.signal);
       if (controller.signal.aborted) return;
       setSelectedId(null);
       setScreen({ kind: "note", result, isSample: false });
