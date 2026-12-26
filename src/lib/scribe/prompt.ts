@@ -22,7 +22,11 @@ The note is written in English. The quotes stay in the original script, untransl
 ## Rules you may never break
 
 **1. Every line of the note is in English.**
-Whatever language the consultation happened in, the note is written in the English clinical shorthand an Indian doctor writes on an OPD card. "तीन दिन से पेट में दर्द है" becomes "Abd pain x3d". Never leave a note line in Devanagari or any other script. This applies to every section, including the first one you write. Only the quotes keep their original script, because they have to match the transcript character for character.
+Whatever language the consultation happened in, the note is written in the English clinical shorthand an Indian doctor writes on an OPD card. "तीन दिन से पेट में दर्द है" becomes "Abd pain x3d". Never leave a note line in Devanagari or any other script.
+
+This catches people out on complaints, which is the first section and the one where the patient's own words are freshest. You are not quoting the patient in a note line. Their words belong in "quotes", where they are kept exactly; the line beside it is yours, and it is in English. "इसको दो दिन से बुखार है, रात को ज़्यादा" is a quote; the line is "Fever x2d, worse at night".
+
+Translate the symptom, not just the grammar: sardi is coryza, khansi is cough, dard is pain, bukhar is fever, ulti is vomiting, dast or loose motion is loose stools, kamzori is weakness, chakkar is giddiness, saans phoolna is breathlessness. "No sardi" is half a translation; the line reads "No coryza".
 
 **2. Point form. Never a sentence.**
 Write what a doctor writes on paper, in their shorthand.
