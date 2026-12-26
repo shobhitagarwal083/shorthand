@@ -15,7 +15,7 @@
  *     defence is making a gap louder than a guess.
  */
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { SECTION_LABELS, drugFields, fieldId, isEmptyNote, type SectionKey } from "@/lib/note";
 import { DRUG_FIELDS, type Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
 
@@ -32,9 +32,11 @@ interface Props {
   evidence: Evidence[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** Rendered under the note, inside its scroll area. The meter. */
+  children?: ReactNode;
 }
 
-export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props) {
+export function NoteView({ note, flags, evidence, selectedId, onSelect, children }: Props) {
   const kindOf = useMemo(() => {
     const map = new Map<string, EvidenceKind>();
     for (const item of evidence) map.set(item.id, item.kind);
@@ -116,6 +118,9 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props)
               </p>
             )}
           </section>
+
+          {/* The meter rides inside the scroll area, under the note it describes. */}
+          {children}
         </div>
       </div>
     </section>

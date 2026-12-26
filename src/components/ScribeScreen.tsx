@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Composer } from "./Composer";
 import { EvidencePanel } from "./EvidencePanel";
+import { Meter } from "./Meter";
 import { NoteView } from "./NoteView";
 import { ApiError, requestNote } from "@/lib/api";
 import { citableItems, provenanceOf } from "@/lib/note";
@@ -157,7 +158,9 @@ export function ScribeScreen({ samples }: { samples: Sample[] }) {
               evidence={screen.result.evidence}
               selectedId={selectedId}
               onSelect={setSelectedId}
-            />
+            >
+              <Meter metrics={screen.result.metrics} flags={screen.result.flags} />
+            </NoteView>
           )}
         </div>
       </main>

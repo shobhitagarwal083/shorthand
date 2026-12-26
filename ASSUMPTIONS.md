@@ -155,7 +155,7 @@ taken from documentation:
   mapping would tell a doctor their key was fine when it was not.
 - **`temperature: 0` is not deterministic on `sarvam-105b`.** Three identical
   requests give three different notes. This is the single biggest caveat on
-  everything below — see §8.
+  everything below — see §9.
 
 ## 6. What I assumed about data, and what actually happens to it
 
@@ -184,10 +184,46 @@ What happens to something you paste in:
 | **Audio capture** | The failure mode in the research is *correction cost*, not transcription. Audio would have consumed the day that went into provenance and the safety rails. Paste proves the hard part; audio is a front end onto the same pipeline. |
 | **EMR integration** | No EMR to integrate with, and faking one proves nothing. |
 | **Examination quick-form** | Planned as phase 5 and cut on schedule. The examination genuinely happens in silence and this is the real gap left. |
-| **The work-added meter** | Planned as phase 6. The timings are measured and returned; the panel that shows them to the doctor is not built. This is the one place I am not yet honouring the study's recommendation D5 — count the work the scribe *adds*. |
 | **Accounts, history, multi-user** | Not the problem. |
 
-## 8. What is wrong with it
+## 8. The meter, and what it assumes
+
+The study's recommendation D5 is to count the work the scribe **adds**, not the
+work it claims to save. Every note carries a panel at the foot that does this,
+and it is built so that it can come out negative — a meter that can only report
+a saving is an advertisement.
+
+```
+added = waiting + reading + checking
+saved = by hand − added          (negative means it cost more)
+```
+
+**Exactly one term is measured** — `waiting`, the milliseconds the model
+actually took. The rest are estimates from these rates:
+
+| Rate | Value | Reasoning |
+|---|---|---|
+| Handwriting | 2.5 chars/sec | ~150 characters a minute: fast, abbreviated, barely-legible clinical scribble, at the top of the range research gives for adult handwriting (~68–150 c/min) |
+| Reading to verify | 7 chars/sec | Reading to *check* is far slower than reading to absorb. Silent prose runs ~240 wpm; this is set near a third of that |
+| A danger flag | 15 sec | Find the line, click it, read the evidence, decide |
+| A warning flag | 6 sec | The same, for something that changes what you write rather than what you do |
+
+Two honest caveats, both shown on the panel itself:
+
+- **The baseline flatters the scribe.** "By hand" assumes the doctor would have
+  written every line the scribe produced. A doctor under time pressure writes
+  less — drops the negatives, skips the advice line, abbreviates harder. So the
+  saving is an **upper bound**, and a small positive number should be read as
+  "about break-even".
+- **A near-tie is reported as a tie.** Anything inside ten seconds either way
+  says "about the same as writing it" rather than being rounded into a win.
+
+The first draft of this used 1.7 chars/sec for handwriting — the rate for
+sustained *prose copying*. The tests caught what that did: at that rate no note
+could ever come out as a loss, however slow and however flagged. That is the
+failure D5 exists to prevent, and it was in my own first attempt.
+
+## 9. What is wrong with it
 
 Written out rather than discovered by you.
 
@@ -209,7 +245,7 @@ Written out rather than discovered by you.
 - **One region, one key, no failover.** If Sarvam is down, the app is down and
   says so.
 
-## 9. What would have to be true before this touched a real patient
+## 10. What would have to be true before this touched a real patient
 
 1. A clinician-reviewed drug and allergy table, maintained, with the partiality
    in §4 removed rather than documented.
