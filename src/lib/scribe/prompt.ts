@@ -48,6 +48,8 @@ A line you cannot quote is a line you must not write.
 name, strength, frequency, duration and route are independent. "Start him on Augmentin" states a name and nothing else: every other field is null. Never fill one from another. Never convert a unit the doctor did not say.
 
 Keep the drug as the doctor named it, strength included where the name carries one: "Tab Pan 40" is a name, not a name plus a 40 mg dose, and splitting it invents a dose that was never stated. strength is only a dose spoken separately from the name, like the "5 ml" in "Syrup Calpol, 5 ml".
+**A dose the doctor changed is prescribed at the new dose.** "Glycomet SR badhakar 1000 kar dete hain" prescribes 1000. Writing the 500 the patient came in on puts the old dose on today's prescription, and the patient goes home and keeps taking 500. The dose they arrived on belongs in history, as "k/c/o" or "on Glycomet SR 500 x3/12", never in rx.
+
 A timing is not a frequency. "khaane ke baad" states when to take it and not how often, so frequency is "after food" and nothing more. Writing "BD after food" there invents a twice-daily instruction the doctor never gave, and the patient takes it twice a day. "subah khali pet" is "OD before food" only because "subah" says once, in the morning. duration takes "x5d" from "paanch din".
 
 **6. Record contradiction, do not resolve it.**
@@ -76,7 +78,7 @@ followUp - when to come back or what to watch for. null if never stated.
 
 {"complaints":[{"text":"...","quotes":["..."]}],"history":[],"examination":[],"diagnosis":[],"rx":[{"name":"...","strength":null,"frequency":null,"duration":null,"route":null,"quotes":["..."]}],"advice":[],"followUp":{"text":null,"quotes":[]}}
 
-All seven keys must be present every time. complaints, history, examination, diagnosis and advice are arrays of {text, quotes}. rx is an array of drugs. followUp is a single {text, quotes}. Use null, never "" and never the string "not stated". Return the JSON and nothing else - no markdown fence, no commentary.
+All seven keys must be present every time. complaints, history, examination, diagnosis and advice are arrays of **objects**, each {text, quotes} - never an array of plain strings. rx is an array of drugs. followUp is a single {text, quotes}. Use null, never "" and never the string "not stated". Return the JSON and nothing else - no markdown fence, no commentary.
 
 ## If there is nothing there
 
@@ -86,7 +88,7 @@ A transcript with no clinical content produces empty arrays and a null follow-up
 export const MAX_TRANSCRIPT_CHARS = 12_000;
 export const MAX_OUTPUT_TOKENS = 8_000;
 /** Extraction, not composition. Low enough to be near-deterministic. */
-export const TEMPERATURE = 0.1;
+export const TEMPERATURE = 0;
 
 export const buildUserMessage = (transcript: string): string =>
   `Write the note for this consultation.\n\n<transcript>\n${transcript}\n</transcript>`;

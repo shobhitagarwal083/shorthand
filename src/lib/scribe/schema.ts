@@ -147,6 +147,13 @@ const asQuotes = (value: unknown, path: string): string[] =>
     : asArray(value, path).map((q, i) => asString(q, `${path}[${i}]`));
 
 const asLine = (value: unknown, path: string): RawLine => {
+  // The model sometimes returns a bare string where {text, quotes} belongs.
+  // Keeping it with no quotes is honest - it renders unsourced, with the red
+  // marker and a danger flag, which is exactly what a line with no citation
+  // is. Throwing away the whole note over one line would hand the doctor
+  // nothing, which is worse than handing them a note with one line to check.
+  if (typeof value === "string") return { text: value, quotes: [] };
+
   const object = asObject(value, path);
   return { text: asString(object.text, `${path}.text`), quotes: asQuotes(object.quotes, `${path}.quotes`) };
 };
@@ -157,6 +164,11 @@ const asLines = (value: unknown, path: string): RawLine[] =>
     : asArray(value, path).map((line, i) => asLine(line, `${path}[${i}]`));
 
 const asDrug = (value: unknown, path: string): RawDrug => {
+  // As with a line: a bare string becomes a named drug with nothing else
+  // stated and nothing behind it, which is both true and visibly flagged.
+  if (typeof value === "string") {
+    return { name: value, strength: null, frequency: null, duration: null, route: null, quotes: [] };
+  }
   const object = asObject(value, path);
   return {
     name: asNullableString(object.name, `${path}.name`),

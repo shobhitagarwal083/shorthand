@@ -170,3 +170,34 @@ describe("generateNote", () => {
     });
   });
 });
+
+describe("when the model returns the wrong shape for one line", () => {
+  const bare = {
+    complaints: [],
+    history: ["Taking Glycomet SR 500 for 3 months"],
+    examination: [],
+    diagnosis: [],
+    rx: [],
+    advice: [],
+    followUp: { text: null, quotes: [] },
+  };
+
+  it("keeps a line that came back as a bare string, uncited and flagged", async () => {
+    // Observed live: the model returned history as an array of strings. Binning
+    // the whole note over it hands the doctor nothing; this hands them the line
+    // and tells them it has nothing behind it.
+    const result = await run(bare);
+    expect(result.note.history[0].text).toBe("Taking Glycomet SR 500 for 3 months");
+    expect(result.note.history[0].provenance).toEqual([]);
+    expect(result.flags[0].severity).toBe("danger");
+    expect(result.flags[0].message).toContain("no source");
+  });
+
+  it("keeps a drug that came back as a bare string, with nothing else stated", async () => {
+    const result = await run({ ...bare, history: [], rx: ["Tab Pregabalin 75"] });
+    const drug = result.note.rx[0];
+    expect(drug.name).toEqual({ stated: true, text: "Tab Pregabalin 75" });
+    expect(drug.strength.stated).toBe(false);
+    expect(drug.provenance).toEqual([]);
+  });
+});
