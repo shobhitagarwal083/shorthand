@@ -44,6 +44,19 @@ Four commitments follow, and I treated them as non-negotiable:
 | Provenance on every line | A note you cannot check is a note you must re-read in full |
 | Refuse to invent | A plausible wrong dose is worse than a blank |
 
+A fifth followed once the note became editable, and it is the one I would
+defend hardest:
+
+> **A line the doctor rewrote stops claiming the scribe's evidence.**
+
+Every line carries a mark saying where it came from — `T` transcript, `P`
+photograph, `F` form. Correct a line and the mark becomes `D`, the doctor, and
+the citation goes. It would have been easy to leave the old citation in place;
+the line still looks sourced, and nobody would notice. But it would mean the
+scribe asserting that the transcript said something the transcript does not
+say, which is the precise failure the provenance exists to prevent. A scribe
+that lies about its sources once is worth nothing afterwards.
+
 ## 2. What I assumed about the doctor
 
 - **They are fast and they are interrupted.** Two minutes a patient at the
@@ -185,6 +198,7 @@ What happens to something you paste in:
 | **EMR integration** | No EMR to integrate with, and faking one proves nothing. |
 | **Examination quick-form** | Planned as phase 5 and cut on schedule. The examination genuinely happens in silence and this is the real gap left. |
 | **Accounts, history, multi-user** | Not the problem. |
+| **Undo** | Corrections and deletions are not undoable within a consultation. A mis-click deletes a line for good. Cheap to add and genuinely missing. |
 
 ## 8. The meter, and what it assumes
 
@@ -194,12 +208,21 @@ and it is built so that it can come out negative — a meter that can only repor
 a saving is an advertisement.
 
 ```
-added = waiting + reading + checking
+added = waiting + reading + checking + correcting
 saved = by hand − added          (negative means it cost more)
 ```
 
-**Exactly one term is measured** — `waiting`, the milliseconds the model
-actually took. The rest are estimates from these rates:
+**Two terms are measured, not estimated** — `waiting`, the milliseconds the
+model actually took, and `correcting`, a stopwatch running from the moment the
+doctor opens a line to the moment they close it.
+
+The second one is the point. The deployment this whole project is a response to
+did not fail on generation time; it failed on correction time, 3–5 minutes of
+typing against 7–10 minutes of editing. So correction is the one thing the
+meter refuses to guess at. Roughly two minutes of it is enough to turn any note
+here from a saving into a loss, and the panel will say so.
+
+The remaining two terms are estimates from these rates:
 
 | Rate | Value | Reasoning |
 |---|---|---|
@@ -217,6 +240,11 @@ Two honest caveats, both shown on the panel itself:
   "about break-even".
 - **A near-tie is reported as a tie.** Anything inside ten seconds either way
   says "about the same as writing it" rather than being rounded into a win.
+
+- **It cannot see the correcting you do elsewhere.** The stopwatch only runs
+  while a line is open in this app. A doctor who copies the note out and fixes
+  it in the EMR has done work this meter will never count, and the saving it
+  reports is that much too generous.
 
 The first draft of this used 1.7 chars/sec for handwriting — the rate for
 sustained *prose copying*. The tests caught what that did: at that rate no note
