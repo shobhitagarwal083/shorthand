@@ -135,3 +135,34 @@ body {
   font-weight: 600;
   color: var(--color-zinc-900);
 }
+
+/**
+ * One focus ring for everything.
+ *
+ * The note is operated by keyboard — j and k move line to line — so where the
+ * focus is has to be obvious at a glance. Tailwind's per-component focus
+ * classes were missing on about half these controls, and a keyboard user
+ * losing their place in a clinical note is not a cosmetic problem.
+ *
+ * :focus-visible rather than :focus, so a mouse click does not leave a ring
+ * behind on every line the doctor touches.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-amber-500);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* The pulse the waiting dots use: calmer than Tailwind's default. */
+@keyframes shorthand-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.animate-pulse {
+  animation: shorthand-pulse 1.2s ease-in-out infinite;
+}

@@ -16,6 +16,8 @@
  */
 
 import { useMemo, type ReactNode } from "react";
+import { LineEditor } from "./LineEditor";
+import { NoteActions } from "./NoteActions";
 import { SECTION_LABELS, drugFields, fieldId, isEmptyNote, type SectionKey } from "@/lib/note";
 import { DRUG_FIELDS, type Drug, Evidence, EvidenceKind, Flag, Note, NoteLine, Span } from "@/lib/types";
 
@@ -32,11 +34,29 @@ interface Props {
   evidence: Evidence[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** The line currently open for correction, if any. */
+  editingId: string | null;
+  onEditStart: (id: string) => void;
+  onEdit: (id: string, text: string) => void;
+  onEditCancel: () => void;
+  onRemove: (id: string) => void;
   /** Rendered under the note, inside its scroll area. The meter. */
   children?: ReactNode;
 }
 
-export function NoteView({ note, flags, evidence, selectedId, onSelect, children }: Props) {
+export function NoteView({
+  note,
+  flags,
+  evidence,
+  selectedId,
+  onSelect,
+  editingId,
+  onEditStart,
+  onEdit,
+  onEditCancel,
+  onRemove,
+  children,
+}: Props) {
   const kindOf = useMemo(() => {
     const map = new Map<string, EvidenceKind>();
     for (const item of evidence) map.set(item.id, item.kind);
@@ -56,12 +76,17 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect, children
     selected: selectedId === id,
     flags: flagsFor.get(id) ?? [],
     onSelect: () => onSelect(selectedId === id ? null : id),
+    editing: editingId === id,
+    onEditStart: () => onEditStart(id),
+    onEdit: (text: string) => onEdit(id, text),
+    onEditCancel,
+    onRemove: () => onRemove(id),
   });
 
   if (isEmptyNote(note)) {
     return (
       <section className="flex min-h-0 flex-col" aria-label="Note">
-        <NoteHeader />
+        <NoteHeader note={note} />
         <div className="flex flex-1 items-center justify-center px-6 py-10">
           <p className="max-w-xs text-center text-sm text-zinc-500">
             Nothing in this consultation could be turned into a note. Nothing has been invented to
@@ -76,7 +101,7 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect, children
 
   return (
     <section className="flex min-h-0 flex-col" aria-label="Note">
-      <NoteHeader />
+      <NoteHeader note={note} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-5">
           <Allergies lines={note.allergies} kindOf={kindOf} row={row} />
@@ -98,6 +123,11 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect, children
                 selectedId={selectedId}
                 flags={flagsFor.get(drug.id) ?? []}
                 onSelect={onSelect}
+                editingId={editingId}
+                onEditStart={onEditStart}
+                onEdit={onEdit}
+                onEditCancel={onEditCancel}
+                onRemove={onRemove}
               />
             ))}
           </Section>
@@ -183,11 +213,12 @@ function Allergies({
   );
 }
 
-function NoteHeader() {
+function NoteHeader({ note }: { note: Note }) {
   return (
-    <header className="flex items-baseline justify-between gap-3 border-b border-zinc-200 px-4 py-2.5">
+    <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 border-b border-zinc-200 px-4 py-2.5">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Note</h2>
-      <p className="flex items-center gap-2 text-[11px] text-zinc-500">
+      <NoteActions note={note} />
+      <p className="no-print flex items-center gap-2 text-[11px] text-zinc-500">
         <span>source</span>
         {(Object.keys(KIND_MARK) as EvidenceKind[]).map((kind) => (
           <span key={kind} className="flex items-center gap-1">
@@ -236,6 +267,11 @@ interface DrugRowProps {
   flags: Flag[];
   onSelect: (id: string | null) => void;
   kindOf: (span: Span) => EvidenceKind | undefined;
+  editingId: string | null;
+  onEditStart: (id: string) => void;
+  onEdit: (id: string, text: string) => void;
+  onEditCancel: () => void;
+  onRemove: (id: string) => void;
 }
 
 interface RowProps {
@@ -245,11 +281,50 @@ interface RowProps {
   kindOf: (span: Span) => EvidenceKind | undefined;
 }
 
-function LineRow({ line, selected, flags, onSelect, kindOf }: RowProps & { line: NoteLine }) {
+function LineRow({
+  line,
+  selected,
+  flags,
+  onSelect,
+  kindOf,
+  editing,
+  onEditStart,
+  onEdit,
+  onEditCancel,
+  onRemove,
+}: RowProps & {
+  line: NoteLine;
+  editing: boolean;
+  onEditStart: () => void;
+  onEdit: (text: string) => void;
+  onEditCancel: () => void;
+  onRemove: () => void;
+}) {
   return (
-    <Row selected={selected} flags={flags} onSelect={onSelect} label={line.text}>
-      <span className="text-[13.5px] leading-snug text-zinc-900">{line.text}</span>
-      <Provenance provenance={line.provenance} kindOf={kindOf} />
+    <Row selected={selected} flags={flags}>
+      {editing ? (
+        <LineEditor
+          initial={line.text}
+          label={line.text}
+          onSave={onEdit}
+          onCancel={onEditCancel}
+        />
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={onSelect}
+            onDoubleClick={onEditStart}
+            aria-pressed={selected}
+            aria-label={`${line.text} — show source`}
+            className="min-w-0 flex-1 text-left text-[13.5px] leading-snug text-zinc-900"
+          >
+            {line.text}
+          </button>
+          <RowActions label={line.text} onEdit={onEditStart} onRemove={onRemove} />
+          <Provenance provenance={line.provenance} kindOf={kindOf} edited={line.edited} />
+        </>
+      )}
     </Row>
   );
 }
@@ -262,9 +337,21 @@ function LineRow({ line, selected, flags, onSelect, kindOf }: RowProps & { line:
  * a time: where did this *dose* come from. Clicking "5 ml" highlights the
  * words that said 5 ml, not the whole sentence the drug appeared in.
  */
-function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
+function DrugRow({
+  drug,
+  selectedId,
+  flags,
+  onSelect,
+  kindOf,
+  editingId,
+  onEditStart,
+  onEdit,
+  onEditCancel,
+  onRemove,
+}: DrugRowProps) {
   const rowId = drug.id;
   const name = drug.name.value;
+  const label = name.stated ? name.text : "unnamed drug";
 
   /**
    * A prescription whose own citation did not resolve, but whose fields did,
@@ -277,45 +364,111 @@ function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
       ? drug.provenance
       : DRUG_FIELDS.flatMap((key) => drug[key].provenance);
 
+  const anyFieldEdited = DRUG_FIELDS.some((key) => drug[key].edited);
+
   return (
     <li>
       <div
-        className={`border-l-2 px-2 py-1 transition-colors ${
+        className={`group border-l-2 px-2 py-1 transition-colors ${
           selectedId?.startsWith(rowId) ? "border-amber-400 bg-amber-50" : "border-transparent"
         }`}
       >
         <div className="flex items-start gap-2">
-          <button
-            type="button"
-            onClick={() => onSelect(selectedId === rowId ? null : rowId)}
-            aria-pressed={selectedId === rowId}
-            aria-label={`${name.stated ? name.text : "unnamed drug"} — show source`}
-            className="text-left text-[13.5px] font-medium leading-snug text-zinc-900 hover:underline"
-          >
-            {name.stated ? name.text : <NotStated label="drug name" />}
-          </button>
-          <Provenance provenance={rowProvenance} kindOf={kindOf} />
+          {editingId === rowId ? (
+            <LineEditor
+              initial={name.stated ? name.text : ""}
+              label="drug name"
+              onSave={(text) => onEdit(rowId, text)}
+              onCancel={onEditCancel}
+            />
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onSelect(selectedId === rowId ? null : rowId)}
+                onDoubleClick={() => onEditStart(rowId)}
+                aria-pressed={selectedId === rowId}
+                aria-label={`${label} — show source`}
+                className="min-w-0 flex-1 text-left text-[13.5px] font-medium leading-snug text-zinc-900 hover:underline"
+              >
+                {name.stated ? name.text : <NotStated label="drug name" />}
+              </button>
+              <RowActions
+                label={label}
+                onEdit={() => onEditStart(rowId)}
+                onRemove={() => onRemove(rowId)}
+              />
+              <Provenance
+                provenance={rowProvenance}
+                kindOf={kindOf}
+                edited={drug.name.edited || (anyFieldEdited && rowProvenance.length === 0)}
+              />
+            </>
+          )}
         </div>
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {drugFields(drug).map(({ key, label, field }) => {
-            if (!field.value.stated) return <NotStated key={key} label={label} />;
+          {drugFields(drug).map(({ key, label: fieldLabel, field }) => {
             const id = fieldId(rowId, key);
-            const unsupported = field.provenance.length === 0;
+
+            if (editingId === id) {
+              return (
+                <span key={key} className="w-40">
+                  <LineEditor
+                    initial={field.value.stated ? field.value.text : ""}
+                    label={fieldLabel}
+                    onSave={(text) => onEdit(id, text)}
+                    onCancel={onEditCancel}
+                  />
+                </span>
+              );
+            }
+
+            // An absent value is still worth clicking: supplying the dose the
+            // scribe could not find is the commonest correction there is.
+            if (!field.value.stated) {
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onEditStart(id)}
+                  aria-label={`Set the ${fieldLabel}`}
+                  title={`Set the ${fieldLabel}`}
+                  // Quiet by default. Amber on this screen means a flag, and
+                  // a missing route on every syrup is not a flag - it is an
+                  // invitation. The ones that matter are called out below the
+                  // row in words.
+                  className="rounded-[3px] border border-dashed border-zinc-300 px-1 py-px font-mono text-[11px] text-zinc-400 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800"
+                >
+                  {fieldLabel} not stated
+                </button>
+              );
+            }
+
+            const unsupported = !field.edited && field.provenance.length === 0;
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => onSelect(selectedId === id ? null : id)}
+                onDoubleClick={() => onEditStart(id)}
                 aria-pressed={selectedId === id}
-                aria-label={`${label} ${field.value.text} — show source`}
-                title={unsupported ? `nothing in the evidence states this ${label}` : `show the source for this ${label}`}
+                aria-label={`${fieldLabel} ${field.value.text} — show source`}
+                title={
+                  field.edited
+                    ? `your own ${fieldLabel} — double-click to change`
+                    : unsupported
+                      ? `nothing in the evidence states this ${fieldLabel}`
+                      : `show the source for this ${fieldLabel} — double-click to correct`
+                }
                 className={`rounded-[3px] px-1 font-mono text-[12px] transition-colors ${
                   unsupported
                     ? "bg-red-100 text-red-800 ring-1 ring-red-300"
-                    : selectedId === id
-                      ? "bg-amber-200 text-zinc-900"
-                      : "text-zinc-600 hover:bg-zinc-100"
+                    : field.edited
+                      ? "bg-violet-100 text-violet-900"
+                      : selectedId === id
+                        ? "bg-amber-200 text-zinc-900"
+                        : "text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
                 {field.value.text}
@@ -343,31 +496,23 @@ function DrugRow({ drug, selectedId, flags, onSelect, kindOf }: DrugRowProps) {
 function Row({
   selected,
   flags,
-  onSelect,
-  label,
   children,
 }: {
   selected: boolean;
   flags: Flag[];
-  onSelect: () => void;
-  label: string;
   children: React.ReactNode;
 }) {
   return (
     <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-pressed={selected}
-        aria-label={`${label} — show source`}
-        className={`flex w-full items-start gap-2 border-l-2 px-2 py-1 text-left transition-colors ${
+      <div
+        className={`group flex items-start gap-2 border-l-2 px-2 py-1 transition-colors ${
           selected
             ? "border-amber-400 bg-amber-50"
             : "border-transparent hover:border-zinc-300 hover:bg-zinc-50"
         }`}
       >
         {children}
-      </button>
+      </div>
       {flags.map((flag) => (
         <p
           key={flag.id}
@@ -382,6 +527,59 @@ function Row({
     </li>
   );
 }
+
+/**
+ * Correct and remove.
+ *
+ * Kept out of the way until wanted: a note covered in controls is harder to
+ * read, and reading speed is the thing being protected here. They stay
+ * reachable by keyboard at all times, which is what focus-within is for.
+ *
+ * They only hide from `lg` up, though. A touch screen has no hover, and a
+ * control that appears on a gesture the device cannot make is not subtle, it
+ * is missing - so on a phone they are simply there, just faint.
+ */
+function RowActions({
+  label,
+  onEdit,
+  onRemove,
+}: {
+  label: string;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="no-print flex shrink-0 items-center gap-0.5 opacity-50 transition-opacity focus-within:opacity-100 group-hover:opacity-100 lg:opacity-0">
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={`Correct "${label}"`}
+        title="Correct this (e)"
+        className="rounded px-1 text-[11px] leading-5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:opacity-100"
+      >
+        edit
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove "${label}"`}
+        title="Remove this"
+        className="rounded px-1 text-[13px] leading-5 text-zinc-400 hover:bg-red-100 hover:text-red-700"
+      >
+        ×
+      </button>
+    </span>
+  );
+}
+
+const Doctored = () => (
+  <span
+    title="your own words — the scribe is not claiming evidence for this"
+    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-violet-200 font-mono text-[10px] font-semibold text-violet-900"
+  >
+    D
+  </span>
+);
 
 const Mark = ({ kind }: { kind: EvidenceKind }) => (
   <span
@@ -409,21 +607,37 @@ const Unsourced = () => (
 function Provenance({
   provenance,
   kindOf,
+  edited,
 }: {
   provenance: Span[];
   kindOf: (span: Span) => EvidenceKind | undefined;
+  edited?: boolean;
 }) {
   const kinds = [...new Set(provenance.map(kindOf).filter((k): k is EvidenceKind => Boolean(k)))];
   return (
     <span className="ml-auto flex shrink-0 items-center gap-1 pt-0.5">
-      {kinds.length === 0 ? <Unsourced /> : kinds.map((kind) => <Mark key={kind} kind={kind} />)}
+      {edited ? (
+        <Doctored />
+      ) : kinds.length === 0 ? (
+        <Unsourced />
+      ) : (
+        kinds.map((kind) => <Mark key={kind} kind={kind} />)
+      )}
     </span>
   );
 }
 
 /** Absence, rendered where a value would have gone. */
+/**
+ * Nothing was said about this.
+ *
+ * Deliberately quiet, and deliberately not blank. An empty section would read
+ * as "nothing wrong"; this reads as "nobody mentioned it", which is the true
+ * statement. Where an absence is genuinely dangerous - a drug with no dose -
+ * a flag says so underneath in words, in red.
+ */
 const NotStated = ({ label }: { label: string }) => (
-  <span className="rounded-[3px] bg-amber-100 px-1 py-px font-mono text-[11px] text-amber-800">
+  <span className="rounded-[3px] border border-dashed border-zinc-300 px-1 py-px font-mono text-[11px] text-zinc-400">
     {label} not stated
   </span>
 );
