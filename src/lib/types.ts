@@ -1,0 +1,134 @@
+/**
+ * The data model.
+ *
+ * Two commitments shape everything here, and both come from the deployment
+ * study in PLAN.md:
+ *
+ * 1. Every statement in the note carries provenance back to the evidence that
+ *    produced it. A line with no provenance is not a line we are willing to
+ *    print without saying so.
+ *
+ * 2. A value that was never stated is represented as *absent*, not as an empty
+ *    string and never as a plausible guess. `NoteValue` makes "not stated" a
+ *    value the type system forces callers to handle.
+ */
+
+/** Where a piece of evidence came from. */
+export type EvidenceKind = "transcript" | "image" | "form";
+
+export interface Evidence {
+  id: string;
+  kind: EvidenceKind;
+  /** Shown to the doctor: "Consultation", "Medicine strip", "Examination". */
+  label: string;
+  /**
+   * The flat text we cite into. For a transcript this is what was said; for an
+   * image it is what Document AI read off it; for the examination form it is
+   * the rendered entries. Character offsets in `Span` index into this.
+   */
+  text: string;
+  /** Present for images: a data URL or object URL, so the doctor can see it. */
+  preview?: string;
+}
+
+/** A character range inside one piece of evidence. */
+export interface Span {
+  evidenceId: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * A field that may legitimately have no value.
+ *
+ * `stated: false` is not an error state. In a two-minute consultation most
+ * fields are never spoken, and a scribe that fills them anyway is the failure
+ * mode this whole project is designed around.
+ */
+export type NoteValue =
+  | { stated: true; text: string }
+  | { stated: false };
+
+export const notStated: NoteValue = { stated: false };
+export const stated = (text: string): NoteValue => ({ stated: true, text });
+
+/** One telegraphic line of the note. Point form. Never a sentence. */
+export interface NoteLine {
+  id: string;
+  /** "Fever x2d" — not "The patient reports a two-day history of fever." */
+  text: string;
+  /** Empty means the model asserted this without evidence. Always flagged. */
+  provenance: Span[];
+}
+
+/**
+ * A prescribed drug. Each field is independently absent-able, because a doctor
+ * saying "start him on Augmentin" has stated a name and nothing else, and the
+ * note must show exactly that much.
+ */
+export interface Drug {
+  id: string;
+  name: NoteValue;
+  strength: NoteValue;
+  frequency: NoteValue;
+  duration: NoteValue;
+  route: NoteValue;
+  provenance: Span[];
+}
+
+export interface Note {
+  complaints: NoteLine[];
+  history: NoteLine[];
+  examination: NoteLine[];
+  diagnosis: NoteLine[];
+  rx: Drug[];
+  advice: NoteLine[];
+  followUp: NoteValue;
+}
+
+export const emptyNote = (): Note => ({
+  complaints: [],
+  history: [],
+  examination: [],
+  diagnosis: [],
+  rx: [],
+  advice: [],
+  followUp: notStated,
+});
+
+/* ------------------------------------------------------------------ flags */
+
+export type FlagSeverity = "danger" | "warning";
+
+export interface Flag {
+  id: string;
+  severity: FlagSeverity;
+  /** Written for a doctor skimming at speed. Short, specific, no hedging. */
+  message: string;
+  /** The drug or note line this concerns, so the UI can scroll to it. */
+  targetId?: string;
+}
+
+/* ---------------------------------------------------------------- metrics */
+
+/**
+ * The work-added meter. Design recommendation D5 of the deployment study: count
+ * the work a scribe adds, and be willing to report that it cost the doctor
+ * time on this consultation.
+ */
+export interface Metrics {
+  generationMs: number;
+  /** Characters in the rendered note, used for the reading estimate. */
+  noteChars: number;
+  /** Characters a doctor would have written by hand for the same content. */
+  handwrittenChars: number;
+}
+
+/* ------------------------------------------------------------------ result */
+
+export interface ScribeResult {
+  note: Note;
+  flags: Flag[];
+  metrics: Metrics;
+  evidence: Evidence[];
+}
