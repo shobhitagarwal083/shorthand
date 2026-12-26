@@ -41,6 +41,7 @@ export interface RawDrug {
 }
 
 export interface RawNote {
+  allergies: RawLine[];
   complaints: RawLine[];
   history: RawLine[];
   examination: RawLine[];
@@ -99,8 +100,13 @@ export const NOTE_SCHEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["complaints", "history", "examination", "diagnosis", "rx", "advice", "followUp"],
+    required: [
+      "allergies", "complaints", "history", "examination", "diagnosis", "rx", "advice", "followUp",
+    ],
     properties: {
+      allergies: lineArray(
+        "Allergies or drug reactions stated in this consultation. Empty if none was mentioned - never 'no known allergy' unless the patient said so.",
+      ),
       complaints: lineArray("What the patient came in for, in their own order."),
       history: lineArray("Duration, severity, associated and negative findings, prior medication."),
       examination: lineArray("Findings the doctor stated aloud. Nothing inferred."),
@@ -244,6 +250,7 @@ export function parseRawNote(value: unknown): RawNote {
   const followUp = asObject(root.followUp ?? { text: null, quotes: [] }, "response.followUp");
 
   return {
+    allergies: asLines(root.allergies, "response.allergies"),
     complaints: asLines(root.complaints, "response.complaints"),
     history: asLines(root.history, "response.history"),
     examination: asLines(root.examination, "response.examination"),

@@ -77,6 +77,8 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props)
       <NoteHeader />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-5">
+          <Allergies lines={note.allergies} kindOf={kindOf} row={row} />
+
           {lineSections.map((section) => (
             <Section key={section} title={SECTION_LABELS[section]} lines={note[section] as NoteLine[]}>
               {(note[section] as NoteLine[]).map((line) => (
@@ -116,6 +118,62 @@ export function NoteView({ note, flags, evidence, selectedId, onSelect }: Props)
           </section>
         </div>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Allergies, first on the screen.
+ *
+ * An empty section says "no allergy stated in this consultation" and never
+ * "NKDA". They are not the same claim: one reports what was said, the other
+ * certifies that somebody asked and the answer was none. Only a doctor can
+ * make the second one, and a scribe that quietly upgrades the first into the
+ * second has put a clearance in the record that nobody gave.
+ */
+function Allergies({
+  lines,
+  kindOf,
+  row,
+}: {
+  lines: NoteLine[];
+  kindOf: (span: Span) => EvidenceKind | undefined;
+  row: (id: string) => { selected: boolean; flags: Flag[]; onSelect: () => void };
+}) {
+  if (lines.length === 0) {
+    return (
+      <section>
+        <SectionTitle>{SECTION_LABELS.allergies}</SectionTitle>
+        <p className="px-2 py-1 text-[12px] text-zinc-500">
+          No allergy stated in this consultation.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded border border-red-300 bg-red-50/60">
+      <h3 className="border-b border-red-200 px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-red-800">
+        {SECTION_LABELS.allergies}
+      </h3>
+      <ul className="py-0.5">
+        {lines.map((line) => (
+          <li key={line.id}>
+            <button
+              type="button"
+              onClick={row(line.id).onSelect}
+              aria-pressed={row(line.id).selected}
+              aria-label={`${line.text} — show source`}
+              className={`flex w-full items-start gap-2 px-2 py-1 text-left text-[13.5px] font-medium leading-snug text-red-900 transition-colors ${
+                row(line.id).selected ? "bg-red-100" : "hover:bg-red-100/60"
+              }`}
+            >
+              <span>{line.text}</span>
+              <Provenance provenance={line.provenance} kindOf={kindOf} />
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -70,6 +70,7 @@ Keep a negative specific. The answer "nahi sir" to "bukhar?" is "No fever", not 
 
 ## Sections
 
+allergies - any allergy or drug reaction stated in this consultation. "Mujhe penicillin se allergy hai" is one; so is "Brufen se pet kharab ho gaya tha". Write the allergen and the reaction if one was given: "Penicillin - rash". Leave it empty when nothing was said. Never write "no known allergy" unless somebody actually said there was none: an empty section means nobody asked, and writing NKDA when nobody asked puts a clearance in the record that no one gave.
 complaints - what the patient came in for, in the order they gave it.
 history - duration, severity, associated symptoms, relevant negatives, drugs already taken.
 examination - only findings the doctor stated aloud. Most examination happens in silence; if nothing was said, this is empty.
@@ -80,11 +81,11 @@ followUp - when to come back or what to watch for. null if never stated.
 
 ## The exact JSON to return
 
-{"complaints":[{"text":"...","quotes":["..."]}],"history":[],"examination":[],"diagnosis":[],"advice":[],"rx":[{"name":{"text":"...","quotes":["..."]},"strength":{"text":null,"quotes":[]},"frequency":{"text":null,"quotes":[]},"duration":{"text":null,"quotes":[]},"route":{"text":null,"quotes":[]},"quotes":["..."]}],"followUp":{"text":null,"quotes":[]}}
+{"allergies":[],"complaints":[{"text":"...","quotes":["..."]}],"history":[],"examination":[],"diagnosis":[],"advice":[],"rx":[{"name":{"text":"...","quotes":["..."]},"strength":{"text":null,"quotes":[]},"frequency":{"text":null,"quotes":[]},"duration":{"text":null,"quotes":[]},"route":{"text":null,"quotes":[]},"quotes":["..."]}],"followUp":{"text":null,"quotes":[]}}
 
 Every field of a drug is an object, never a bare value: {"text": ..., "quotes": [...]}. The drug also carries its own "quotes" for the prescription as a whole.
 
-All seven keys must be present every time. complaints, history, examination, diagnosis and advice are arrays of **objects**, each {text, quotes} - never an array of plain strings. rx is an array of drugs. followUp is a single {text, quotes}. Use null, never "" and never the string "not stated". Return the JSON and nothing else - no markdown fence, no commentary.
+All eight keys must be present every time. complaints, history, examination, diagnosis and advice are arrays of **objects**, each {text, quotes} - never an array of plain strings. rx is an array of drugs. followUp is a single {text, quotes}. Use null, never "" and never the string "not stated". Return the JSON and nothing else - no markdown fence, no commentary.
 
 ## If there is nothing there
 

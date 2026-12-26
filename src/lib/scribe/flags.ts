@@ -12,7 +12,8 @@
  */
 
 import { citableItems, drugFields, fieldId, SECTION_LABELS } from "../note";
-import type { Evidence, Flag, Note } from "../types";
+import { DRUG_FIELDS, type Evidence, type Flag, type Note } from "../types";
+import { conflictsFor } from "./allergy";
 import { drugLabel, unaccountedFigures, unsupportedFields } from "./prescription";
 
 /** The fields whose absence makes a prescription unsafe to hand over. */
@@ -21,9 +22,23 @@ const REQUIRED_FOR_SAFETY = ["dose", "duration"] as const;
 export function deriveFlags(note: Note, evidence: Evidence[] = []): Flag[] {
   const flags: Flag[] = [];
 
+  /**
+   * A prescription whose own citation did not resolve, but whose fields did,
+   * is not unsourced - every value on it can be traced. Saying otherwise put
+   * "has no source in the evidence" on a row where the dose, the frequency
+   * and the duration were each sitting there cited, which is the kind of
+   * false alarm that costs a rail its credibility.
+   */
+  const partlySourced = new Set(
+    note.rx
+      .filter((drug) => DRUG_FIELDS.some((key) => drug[key].provenance.length > 0))
+      .map((drug) => drug.id),
+  );
+
   // A line with nothing behind it is a line the model asserted on its own.
   for (const item of citableItems(note)) {
     if (item.provenance.length > 0 || item.id.includes(".")) continue;
+    if (partlySourced.has(item.id)) continue;
     flags.push({
       id: `unsourced-${item.id}`,
       severity: "danger",
@@ -43,6 +58,29 @@ export function deriveFlags(note: Note, evidence: Evidence[] = []): Flag[] {
       continue;
     }
     const name = drugLabel(drug);
+
+    // The allergy rail. Checked first and reported first: of everything on
+    // this screen it is the one finding that changes what the doctor does
+    // next rather than what they write down.
+    for (const allergy of note.allergies) {
+      const conflict = conflictsFor(name, allergy.text);
+      if (!conflict) continue;
+      flags.push(
+        conflict.kind === "conflict"
+          ? {
+              id: `allergy-${drug.id}-${allergy.id}`,
+              severity: "danger",
+              message: `${name} is ${conflict.drugClass}, and this consultation states "${allergy.text}".`,
+              targetId: drug.id,
+            }
+          : {
+              id: `cross-${drug.id}-${allergy.id}`,
+              severity: "warning",
+              message: `${name} is ${conflict.drugClass} and this consultation states "${allergy.text}" — ${conflict.because}.`,
+              targetId: drug.id,
+            },
+      );
+    }
 
     // Invented: a value with no citation that resolves.
     for (const field of unsupportedFields(drug)) {

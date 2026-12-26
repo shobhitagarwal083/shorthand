@@ -162,6 +162,7 @@ function assemble(raw: RawNote, transcript: string): Note {
       }));
 
   return {
+    allergies: lines(raw.allergies, "al"),
     complaints: lines(raw.complaints, "c"),
     history: lines(raw.history, "h"),
     examination: lines(raw.examination, "e"),

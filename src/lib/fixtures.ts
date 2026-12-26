@@ -73,6 +73,10 @@ export const paediatricFeverEvidence: Evidence[] = [
 ];
 
 export const paediatricFeverNote: Note = {
+  // Nobody mentioned an allergy, so this is empty. It is deliberately not
+  // "NKDA": an empty section means nobody asked, and writing no-known-allergy
+  // when nobody asked puts a clearance in the record that no one gave.
+  allergies: [],
   complaints: [
     { id: "c1", text: "Fever ×2d, worse at night", provenance: cite("इसको दो दिन से बुखार है", "रात को ज़्यादा हो जाता है") },
     { id: "c2", text: "Dry cough, mild", provenance: cite("हल्की dry cough है सर") },

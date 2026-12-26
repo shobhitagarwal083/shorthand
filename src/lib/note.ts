@@ -11,6 +11,7 @@
 import { DRUG_FIELDS, type Drug, type DrugField, type DrugFieldKey, type Note, type Span } from "./types";
 
 export type SectionKey =
+  | "allergies"
   | "complaints"
   | "history"
   | "examination"
@@ -20,6 +21,7 @@ export type SectionKey =
   | "followUp";
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
+  allergies: "Allergies",
   complaints: "Complaints",
   history: "History",
   examination: "Examination",
@@ -51,7 +53,7 @@ const drugText = (drug: Drug): string =>
 
 export function citableItems(note: Note): CitableItem[] {
   const items: CitableItem[] = [];
-  const lineSections = ["complaints", "history", "examination", "diagnosis", "advice"] as const;
+  const lineSections = ["allergies", "complaints", "history", "examination", "diagnosis", "advice"] as const;
 
   for (const section of lineSections) {
     for (const line of note[section]) {

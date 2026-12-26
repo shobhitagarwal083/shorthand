@@ -8,7 +8,7 @@ describe("the system prompt", () => {
     // decoding returns an empty note for this schema. Two copies of a contract
     // drift; this fails the moment they do.
     const keys = Object.keys(NOTE_SCHEMA.schema.properties);
-    expect(keys.length).toBe(7);
+    expect(keys.length).toBe(8);
     for (const key of keys) {
       expect(SYSTEM_PROMPT, `prompt never mentions "${key}"`).toContain(key);
     }

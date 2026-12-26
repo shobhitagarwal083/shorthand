@@ -308,3 +308,92 @@ describe("what the rails deliberately let through", () => {
     expect(result.flags.map((f) => f.id)).toContain("unsupported-rx1.strength");
   });
 });
+
+describe("the allergy rail", () => {
+  const withAllergy = (allergy: string, drugName: string) => ({
+    ...emptyRaw,
+    allergies: [{ text: allergy, quotes: ["दो दिन से बुखार है"] }],
+    rx: [
+      {
+        name: { text: drugName, quotes: ["Syrup Calpol"] },
+        strength: { text: "625 mg", quotes: ["5 ml"] },
+        frequency: { text: "BD", quotes: ["दिन में तीन बार"] },
+        duration: { text: "5 days", quotes: ["दिन में तीन बार"] },
+        route: { text: null, quotes: [] },
+        quotes: ["Syrup Calpol, 5 ml"],
+      },
+    ],
+  });
+
+  it("flags a penicillin allergy against Augmentin", async () => {
+    const result = await run(withAllergy("Penicillin — rash", "Tab Augmentin 625"));
+    const flag = result.flags.find((f) => f.id.startsWith("allergy-"));
+    expect(flag?.severity).toBe("danger");
+    expect(flag?.message).toContain("is a penicillin,");
+    expect(flag?.message).toContain("Penicillin — rash");
+    expect(flag?.targetId).toBe("rx1");
+  });
+
+  it("warns, rather than alarms, about a cephalosporin under a penicillin allergy", async () => {
+    const result = await run(withAllergy("Penicillin allergy", "Tab Zifi 200"));
+    const flag = result.flags.find((f) => f.id.startsWith("cross-"));
+    expect(flag?.severity).toBe("warning");
+    expect(flag?.message).toContain("cross-react");
+  });
+
+  it("says nothing when the prescription has nothing to do with the allergy", async () => {
+    const result = await run(withAllergy("Penicillin allergy", "Tab Pan 40"));
+    expect(result.flags.filter((f) => f.id.startsWith("allergy-") || f.id.startsWith("cross-"))).toEqual([]);
+  });
+
+  it("keeps the allergy as a cited line of the note, not only as a flag", async () => {
+    // It belongs in the note whether or not anything conflicts with it.
+    const result = await run(withAllergy("Penicillin — rash", "Tab Pan 40"));
+    expect(result.note.allergies[0].text).toBe("Penicillin — rash");
+    expect(result.note.allergies[0].provenance.length).toBeGreaterThan(0);
+  });
+
+  it("leaves allergies empty rather than asserting none were reported", async () => {
+    const result = await run(emptyRaw);
+    expect(result.note.allergies).toEqual([]);
+  });
+});
+
+describe("not crying wolf", () => {
+  it("does not call a prescription unsourced when its fields are cited", async () => {
+    // The row's own quote failed to resolve, but the dose, frequency and
+    // duration each found their words. Nothing here is unsourced, and saying
+    // so would spend the credibility the real flags need.
+    const result = await run({
+      ...emptyRaw,
+      rx: [
+        {
+          name: { text: "Syr. Calpol", quotes: ["Syrup Calpol"] },
+          strength: { text: "5 ml", quotes: ["5 ml"] },
+          frequency: { text: "TDS", quotes: ["दिन में तीन बार"] },
+          duration: { text: "3 days", quotes: ["दिन में तीन बार"] },
+          route: { text: null, quotes: [] },
+          quotes: ["a sentence that is not in the transcript at all"],
+        },
+      ],
+    });
+    expect(result.flags.filter((f) => f.id.startsWith("unsourced-"))).toEqual([]);
+  });
+
+  it("still calls a prescription unsourced when nothing about it resolves", async () => {
+    const result = await run({
+      ...emptyRaw,
+      rx: [
+        {
+          name: { text: "Syr. Calpol", quotes: ["not in the transcript"] },
+          strength: { text: null, quotes: [] },
+          frequency: { text: null, quotes: [] },
+          duration: { text: null, quotes: [] },
+          route: { text: null, quotes: [] },
+          quotes: ["also not in the transcript"],
+        },
+      ],
+    });
+    expect(result.flags.map((f) => f.id)).toContain("unsourced-rx1");
+  });
+});

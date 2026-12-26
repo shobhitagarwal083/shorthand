@@ -108,6 +108,12 @@ export const DRUG_FIELDS = ["name", "strength", "frequency", "duration", "route"
 export type DrugFieldKey = (typeof DRUG_FIELDS)[number];
 
 export interface Note {
+  /**
+   * Allergies stated in this consultation. First in the type and first on the
+   * screen, because it is the one thing you want to have read before you write
+   * a prescription rather than after.
+   */
+  allergies: NoteLine[];
   complaints: NoteLine[];
   history: NoteLine[];
   examination: NoteLine[];
@@ -118,6 +124,7 @@ export interface Note {
 }
 
 export const emptyNote = (): Note => ({
+  allergies: [],
   complaints: [],
   history: [],
   examination: [],
