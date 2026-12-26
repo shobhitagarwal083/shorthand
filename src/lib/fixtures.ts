@@ -22,6 +22,7 @@ import {
   notStated,
   stated,
 } from "./types";
+import { deriveFlags } from "./scribe/flags";
 
 export const PAEDIATRIC_FEVER_TRANSCRIPT = `डॉक्टर: हाँ बताइए, क्या दिक्कत है?
 माँ: सर, इसको दो दिन से बुखार है। रात को ज़्यादा हो जाता है।
@@ -121,14 +122,9 @@ export const paediatricFeverNote: Note = {
 
 export const paediatricFeverResult: ScribeResult = {
   note: paediatricFeverNote,
-  flags: [
-    {
-      id: "f1",
-      severity: "warning",
-      message: "ORS prescribed with no dose and no duration stated.",
-      targetId: "rx2",
-    },
-  ],
+  // Derived, not hand-written. A fixture carrying its own copy of the flags
+  // would keep passing after the real rule stopped producing them.
+  flags: deriveFlags(paediatricFeverNote),
   metrics: {
     generationMs: 0,
     noteChars: 0,

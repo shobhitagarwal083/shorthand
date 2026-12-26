@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Build output from `vercel build`/`vercel deploy`, which is gitignored
+    // but not ignored by eslint's flat config by default.
+    ".vercel/**",
   ]),
 ]);
 

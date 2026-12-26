@@ -1,0 +1,146 @@
+/**
+ * Transcript in, cited note out.
+ *
+ * The order matters: the model is asked for text it is quoting, the server
+ * finds those characters itself, and only then does anything become a span. At
+ * no point does a number produced by the model become a citation.
+ */
+
+import { ModelError } from "../model/types";
+import type { ModelClient } from "../model/client";
+import {
+  notStated,
+  stated,
+  type Drug,
+  type Evidence,
+  type Note,
+  type NoteLine,
+  type NoteValue,
+  type ScribeResult,
+} from "../types";
+import { citableItems } from "../note";
+import { deriveFlags } from "./flags";
+import { resolveQuotes } from "./resolve";
+import { parseRawNote, type RawDrug, type RawLine, type RawNote } from "./schema";
+import {
+  buildUserMessage,
+  MAX_OUTPUT_TOKENS,
+  MAX_TRANSCRIPT_CHARS,
+  SYSTEM_PROMPT,
+  TEMPERATURE,
+} from "./prompt";
+import { NOTE_SCHEMA } from "./schema";
+
+export const TRANSCRIPT_EVIDENCE_ID = "transcript";
+
+export interface GenerateOptions {
+  transcript: string;
+  client: ModelClient;
+  signal?: AbortSignal;
+  /** Injected so tests can assert on the meter without sleeping. */
+  clock?: () => number;
+}
+
+/** Thrown before any credit is spent. */
+export class InputError extends Error {
+  constructor(readonly doctorMessage: string) {
+    super(doctorMessage);
+    this.name = "InputError";
+  }
+}
+
+export async function generateNote({
+  transcript,
+  client,
+  signal,
+  clock = () => Date.now(),
+}: GenerateOptions): Promise<ScribeResult> {
+  const text = transcript.trim();
+  if (text.length === 0) {
+    throw new InputError("There is no transcript to write a note from.");
+  }
+  if (text.length > MAX_TRANSCRIPT_CHARS) {
+    throw new InputError(
+      `That transcript is ${text.length.toLocaleString()} characters. The limit is ${MAX_TRANSCRIPT_CHARS.toLocaleString()} — split the consultation.`,
+    );
+  }
+
+  const evidence: Evidence[] = [
+    { id: TRANSCRIPT_EVIDENCE_ID, kind: "transcript", label: "Consultation", text },
+  ];
+
+  const startedAt = clock();
+  const completion = await client.complete({
+    system: SYSTEM_PROMPT,
+    user: buildUserMessage(text),
+    schema: NOTE_SCHEMA,
+    maxTokens: MAX_OUTPUT_TOKENS,
+    temperature: TEMPERATURE,
+    signal,
+  });
+  const generationMs = clock() - startedAt;
+
+  const raw = parseRawNote(completion.json);
+  const note = assemble(raw, text);
+  const noteChars = citableItems(note).reduce((sum, item) => sum + item.text.length, 0);
+
+  return {
+    note,
+    flags: deriveFlags(note),
+    evidence,
+    metrics: {
+      generationMs,
+      noteChars,
+      // The doctor writing this by hand writes the same findings in the same
+      // shorthand, so the character count is the same. The difference the meter
+      // reports is reading speed against writing speed, and that arrives with
+      // the meter itself in phase 6.
+      handwrittenChars: noteChars,
+    },
+  };
+}
+
+/* --------------------------------------------------------------- assembling */
+
+const value = (raw: string | null): NoteValue => {
+  const text = raw?.trim();
+  return text ? stated(text) : notStated;
+};
+
+function assemble(raw: RawNote, transcript: string): Note {
+  const lines = (items: RawLine[], prefix: string): NoteLine[] =>
+    items
+      .filter((line) => line.text.trim().length > 0)
+      .map((line, index) => ({
+        id: `${prefix}${index + 1}`,
+        text: line.text.trim(),
+        provenance: resolveQuotes(transcript, line.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+      }));
+
+  const drugs = (items: RawDrug[]): Drug[] =>
+    items
+      // A prescription with no name and no fields at all is noise, not absence.
+      .filter((drug) => drug.name !== null || drug.strength !== null || drug.frequency !== null)
+      .map((drug, index) => ({
+        id: `rx${index + 1}`,
+        name: value(drug.name),
+        strength: value(drug.strength),
+        frequency: value(drug.frequency),
+        duration: value(drug.duration),
+        route: value(drug.route),
+        provenance: resolveQuotes(transcript, drug.quotes, TRANSCRIPT_EVIDENCE_ID).spans,
+      }));
+
+  return {
+    complaints: lines(raw.complaints, "c"),
+    history: lines(raw.history, "h"),
+    examination: lines(raw.examination, "e"),
+    diagnosis: lines(raw.diagnosis, "d"),
+    rx: drugs(raw.rx),
+    advice: lines(raw.advice, "a"),
+    followUp: value(raw.followUp.text),
+  };
+}
+
+/** Re-exported so the route can narrow on either failure without two imports. */
+export { ModelError };
