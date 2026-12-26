@@ -41,3 +41,97 @@ body {
     display: none !important;
   }
 }
+
+/**
+ * Long-form prose, for the assumptions page only.
+ *
+ * Written out rather than pulled from a typography plugin: this is the one
+ * page of prose in the project, the rules it needs are a dozen lines, and a
+ * dependency that restyles every element is a poor trade for that.
+ */
+.longform {
+  color: var(--color-zinc-800);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.longform > * + * {
+  margin-top: 1rem;
+}
+.longform h1 {
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--color-zinc-900);
+}
+.longform h2 {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--color-zinc-200);
+  padding-top: 1.5rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-zinc-900);
+}
+.longform h3 {
+  margin-top: 1.75rem;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--color-zinc-900);
+}
+.longform a {
+  color: var(--color-sky-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.longform strong {
+  font-weight: 650;
+  color: var(--color-zinc-900);
+}
+.longform code {
+  border-radius: 3px;
+  background: var(--color-zinc-100);
+  padding: 1px 4px;
+  font-size: 0.875em;
+}
+.longform ul,
+.longform ol {
+  padding-left: 1.25rem;
+}
+.longform ul {
+  list-style: disc;
+}
+.longform ol {
+  list-style: decimal;
+}
+.longform li + li {
+  margin-top: 0.4rem;
+}
+.longform blockquote {
+  border-left: 3px solid var(--color-amber-400);
+  background: var(--color-amber-50);
+  padding: 0.6rem 1rem;
+  font-weight: 500;
+  color: var(--color-zinc-900);
+}
+.longform hr {
+  border-color: var(--color-zinc-200);
+}
+.longform table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.longform th,
+.longform td {
+  border: 1px solid var(--color-zinc-200);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+.longform th {
+  background: var(--color-zinc-50);
+  font-weight: 600;
+  color: var(--color-zinc-900);
+}

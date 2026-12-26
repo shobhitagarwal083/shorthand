@@ -12,6 +12,7 @@
  * their own transcript is one click away.
  */
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Composer } from "./Composer";
 import { EvidencePanel } from "./EvidencePanel";
@@ -79,6 +80,12 @@ export function ScribeScreen({ samples }: { samples: Sample[] }) {
         <p className="text-[13px] text-zinc-500">
           OPD scribe — point form, and every line shows where it came from
         </p>
+        <Link
+          href="/assumptions"
+          className="text-[13px] text-sky-700 underline underline-offset-2 hover:text-sky-900"
+        >
+          Assumptions
+        </Link>
         <nav className="ml-auto flex items-center gap-2">
           <div className="flex items-center gap-1" role="group" aria-label="Worked examples">
             {samples.map((entry) => {
