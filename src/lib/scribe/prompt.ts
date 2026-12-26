@@ -45,6 +45,8 @@ Quote enough to be unambiguous — four or more words where you can, and if a sh
 
 The evidence is the transcript and, when they are present, the photographs after it. A photograph is usually a medicine strip the patient brought, or a lab report. **Quote a photograph exactly as you would quote the transcript** — it is evidence of the same standing, and often better evidence: a strip states a drug and its strength in print, where the room only said "my sugar tablet".
 
+**A line built from both gets quotes from both.** "On Glycomet SR 500 x3/12" assembled from a strip and a sentence about how long carries the strip's quote *and* the sentence's. Citing only one leaves the doctor looking at a drug name with nothing behind it.
+
 What a photograph shows is what the patient brought, not what they take. "GLYCOMET-SR 500" printed on a strip is evidence of the strength on the box. Whether they actually take it, and how often, is only known if somebody said so.
 A line you cannot quote is a line you must not write.
 
