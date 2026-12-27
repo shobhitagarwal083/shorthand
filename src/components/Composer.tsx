@@ -122,16 +122,34 @@ export function Composer({ busy, error, onSubmit, onCancel }: Props) {
       setText((current) =>
         current.trim() ? `${current.trim()}\n\n${collected.text}` : collected.text,
       );
+      /**
+       * The length check happens here, not only on the counter below, because
+       * of what it costs to find out late: a twelve-minute recording takes
+       * about twenty-five seconds to transcribe, and discovering afterwards
+       * that it cannot be written - from a red number and a dead button, with
+       * no instruction - is the worst moment in this app. Say it in words, at
+       * the moment it becomes true, with what to do about it.
+       */
+      const existing = text.trim();
+      // Mirrors the join below: a blank line between what was there and what
+      // was heard, or nothing at all when the box was empty.
+      const total = (existing ? existing.length + 2 : 0) + collected.text.length;
+
       setHeard(
-        collected.missing > 0
+        total > MAX_TRANSCRIPT_CHARS
           ? {
               kind: "bad",
-              message: `${collected.missing} of ${collected.total} stretches could not be transcribed. Look for ${GAP_MARKER} and fill them in.`,
+              message: `Transcribed, but it is ${total.toLocaleString()} characters and a note takes ${MAX_TRANSCRIPT_CHARS.toLocaleString()}. Write it in two parts — cut everything after the examination into a second consultation — or delete what is not clinical.`,
             }
-          : {
-              kind: "good",
-              message: `${Math.round(seconds)} seconds transcribed. Read it before writing the note — a misheard drug name cannot be traced back to anything.`,
-            },
+          : collected.missing > 0
+            ? {
+                kind: "bad",
+                message: `${collected.missing} of ${collected.total} stretches could not be transcribed. Look for ${GAP_MARKER} and fill them in.`,
+              }
+            : {
+                kind: "good",
+                message: `${Math.round(seconds)} seconds transcribed. Read it before writing the note — a misheard drug name cannot be traced back to anything.`,
+              },
       );
       field.current?.focus();
     } catch (error) {
@@ -292,7 +310,7 @@ export function Composer({ busy, error, onSubmit, onCancel }: Props) {
         <div className="flex items-center justify-between gap-3">
           <p className={`text-[11px] ${tooLong ? "text-red-700" : "text-zinc-500"}`}>
             {trimmed.length.toLocaleString()} / {MAX_TRANSCRIPT_CHARS.toLocaleString()}
-            {tooLong ? " — too long to write in one note" : null}
+            {tooLong ? " — too long for one note; write it in two parts" : null}
           </p>
           <div className="flex items-center gap-2">
             {onCancel ? (

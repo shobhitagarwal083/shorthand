@@ -131,12 +131,65 @@ why the recording lands in the text box and the box says, in as many words:
 *read it before writing the note — a misheard drug name cannot be traced back
 to anything.*
 
+A twelve-minute recording produced a worse one. The model fell into a
+repetition loop — *"Both feet up to where."* four times over — and came out of
+it with **"Both legs up to the waist"** where the patient had said *"टखने तक"*,
+up to the ankle. The note recorded *"Numbness both legs up to waist, worse at
+night"*, carrying a `T` citation, pointing at words the transcript really does
+contain. Numbness to the waist is a different clinical problem from numbness to
+the ankle, and nothing on the page suggests the difference was invented.
+
+That is the more dangerous shape of the same failure. A misheard drug name at
+least leaves the name looking odd. An invented anatomical extent reads as a
+finding.
+
 I have not fixed this, and I do not think it is fixable by this project.
 Fuzzy-matching drug names against the trigger list would catch `grufen` and
 would also catch a real drug whose name is one letter from an allergen, which
 is a worse failure. Sarvam's `keyterms` parameter accepts up to 50 terms and
 would bias the model toward a known drug vocabulary; that is the right fix and
 it is listed in §10 as a precondition, not claimed as done.
+
+## 3b. What a full-length recording actually does
+
+Measured, on an 11.7-minute synthetic consultation — 27 pieces, run end to end:
+
+| | |
+|---|---|
+| Transcription | 25 seconds, three pieces at a time |
+| Pieces lost | none; no gap markers |
+| Order | correct end to end, checked against known phrases |
+| Allergy stated | first minute, piece 1 |
+| Conflicting drug prescribed | last minute, piece 26 |
+| Rail | **fired** — evidence connected across 25 pieces |
+
+That last row is the one I wanted. The note is written from the whole assembled
+transcript, so a penicillin allergy stated eleven minutes before Augmentin is
+prescribed still flags. Nothing about the chunking breaks the safety rails.
+
+**But it also found the limit, and it is not where I would have guessed.** That
+recording is only 40% speech — the rest is examination and silence — and it
+still produced 11,629 characters against a 12,000-character cap on what one
+note can be written from. A denser twelve minutes, where people actually talk
+throughout, would be two to three times that and would be refused.
+
+So **the audio limit and the note limit do not agree with each other**, and I
+have not resolved that by raising one of them. Twelve minutes of audio is a
+real consultation; twelve thousand characters is a real note. Making the note
+cap larger would produce a worse note, not a longer consultation.
+
+What the app does instead is say so at the moment it becomes true, rather than
+leaving a doctor who has just waited twenty-five seconds in front of a red
+number and a dead button:
+
+> Transcribed, but it is 12,454 characters and a note takes 12,000. Write it in
+> two parts — cut everything after the examination into a second consultation —
+> or delete what is not clinical.
+
+Splitting a long consultation at the examination is what I would want anyway:
+the two halves are different notes. But it is a workaround, not a design, and
+the honest version of this is per-problem notes from one recording, which is
+not built.
 
 ## 4. What I assumed about safety
 
@@ -256,6 +309,7 @@ What happens to something you paste in:
 |---|---|
 | **Live microphone recording** | Audio *upload* is built — a recording is cut up in the browser, transcribed, and dropped in the text box. Recording from the page is not. A mic needs a permission grant, a quiet room and a cooperative browser, and all three fail in a clinic for reasons that have nothing to do with the scribe. Upload gets the same evidence in with none of that. |
 | **Diarisation** | Sarvam does speaker labels on the batch endpoint, not the synchronous one this uses. The note does not currently need to know who said a thing — only that it was said — but "patient reports" versus "doctor states" is a real distinction and it is missing. |
+| **Splitting one recording into several notes** | §3b's real fix. A twelve-minute visit covering a sore throat, diabetes and hypertension is three notes, and the app can only make one. Today the doctor splits the transcript by hand. |
 | **EMR integration** | No EMR to integrate with, and faking one proves nothing. |
 | **Examination quick-form** | Planned as phase 5 and cut on schedule. The examination genuinely happens in silence and this is the real gap left. |
 | **Accounts, history, multi-user** | Not the problem. |
