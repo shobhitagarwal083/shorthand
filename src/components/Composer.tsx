@@ -248,7 +248,9 @@ export function Composer({ busy, error, onSubmit, onCancel }: Props) {
           </label>
 
           <label
-            className={`mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-[12px] ${
+            // `w-fit` and a block flex, so it sits on its own line under the
+            // photograph control rather than running on from it.
+            className={`mt-1.5 flex w-fit cursor-pointer items-center gap-1.5 text-[12px] ${
               working ? "cursor-not-allowed text-zinc-400" : "text-violet-700 hover:text-violet-900"
             }`}
           >
