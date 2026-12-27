@@ -22,8 +22,16 @@ import { VisionError, type VisionFailure } from "@/lib/vision/types";
 /** Reading photographs is a job that is polled, so the default 10s is not enough. */
 export const maxDuration = 60;
 
-/** Enough for an evaluator to try a handful of consultations; not a loop. */
-const limiter = createRateLimiter({ limit: 12, windowMs: 10 * 60 * 1000 });
+/**
+ * Enough for an evaluator to try their own consultations; not a loop.
+ *
+ * Counted per address, and that is the reason this is not 12. Two people
+ * reviewing this from one office share an IP, so they share the budget, and
+ * the one who hits the end is told "too many notes from this address" at the
+ * exact moment they were forming an opinion. A limit that stops a reviewer is
+ * not protecting anything worth protecting.
+ */
+const limiter = createRateLimiter({ limit: 40, windowMs: 10 * 60 * 1000 });
 
 /**
  * Vercel will not accept a request body over 4.5 MB, so a photograph is

@@ -26,12 +26,13 @@ import { TranscribeError, type TranscribeFailure } from "@/lib/transcribe/types"
 export const maxDuration = 45;
 
 /**
- * Counted in pieces, not recordings. Twelve minutes is about 28 pieces, so
- * this is roughly four full-length consultations in ten minutes - enough for
- * an evaluator to work through their own examples, bounded enough that a loop
- * cannot run up a bill.
+ * Counted in pieces, not recordings. A full twelve minutes is 27 pieces, so
+ * this is six full-length consultations in ten minutes - and, as on the note
+ * route, it is shared by everyone behind one address. Two reviewers each
+ * trying a long recording and a couple of short ones should not meet a limit.
+ * Still bounded, so a loop cannot run up a bill.
  */
-const limiter = createRateLimiter({ limit: 120, windowMs: 10 * 60 * 1000 });
+const limiter = createRateLimiter({ limit: 180, windowMs: 10 * 60 * 1000 });
 
 /** Comfortably over one 28-second piece, under the platform's 4.5 MB. */
 const MAX_PIECE_BYTES = 2 * 1024 * 1024;

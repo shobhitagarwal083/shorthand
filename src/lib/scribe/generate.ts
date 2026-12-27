@@ -22,6 +22,7 @@ import {
 } from "../types";
 import { citableItems } from "../note";
 import { deriveFlags } from "./flags";
+import { withoutRepeats } from "./repeats";
 import { resolveQuotesAcross } from "./resolve";
 import { parseRawNote, type RawDrug, type RawField, type RawLine, type RawNote } from "./schema";
 import {
@@ -140,14 +141,17 @@ const value = (raw: string | null): NoteValue => {
 };
 
 function assemble(raw: RawNote, sources: Evidence[]): Note {
+  // Ids are assigned after collapsing repeats, not before, so a note never
+  // shows a gap like al1, al3 where a duplicate used to be.
   const lines = (items: RawLine[], prefix: string): NoteLine[] =>
-    items
-      .filter((line) => line.text.trim().length > 0)
-      .map((line, index) => ({
-        id: `${prefix}${index + 1}`,
-        text: line.text.trim(),
-        provenance: resolveQuotesAcross(sources, line.quotes).spans,
-      }));
+    withoutRepeats(
+      items
+        .filter((line) => line.text.trim().length > 0)
+        .map((line) => ({
+          text: line.text.trim(),
+          provenance: resolveQuotesAcross(sources, line.quotes).spans,
+        })),
+    ).map((line, index) => ({ id: `${prefix}${index + 1}`, ...line }));
 
   /**
    * A field keeps its own citation. A stated value whose quote resolves to

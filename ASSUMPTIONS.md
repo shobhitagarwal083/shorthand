@@ -382,9 +382,12 @@ Written out rather than discovered by you.
 - **A citation points at the answer, not the question.** "No vomiting, no loose
   stools" cites *"नहीं सर"* — correct, but you have to read the line above it to
   see what was asked.
-- **The rate limiter is in-process memory.** Twelve notes per IP per ten
-  minutes, reset by any cold start. It deters casual abuse; it is not a security
-  control. The real ceiling is the credit balance.
+- **The rate limiter is in-process memory.** Forty notes, or 180 pieces of
+  audio, per IP per ten minutes, reset by any cold start. It deters casual
+  abuse; it is not a security control. The numbers are set for *reviewers*
+  rather than for thrift: everyone behind one office address shares a budget,
+  and a limit that stops someone mid-evaluation protects nothing worth
+  protecting. The real ceiling is the credit balance.
 - **One region, one key, no failover.** If Sarvam is down, the app is down and
   says so.
 
