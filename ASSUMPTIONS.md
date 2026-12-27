@@ -76,7 +76,14 @@ that lies about its sources once is worth nothing afterwards.
 - **Paste before audio.** A transcript box cannot fail for an environmental
   reason — no microphone permission, no upload, no phone-to-laptop network. For
   an evaluator it is also the only input that lets you try *your own* example in
-  five seconds.
+  five seconds. A recording can be uploaded too, and it lands **in that box**
+  rather than going straight to a note. That ordering is the feature, not a
+  limitation of it; §3a says why.
+- **Transcription is the one step with no provenance to offer.** Every other
+  claim in a note can be traced to the words behind it. A misheard word cannot:
+  there is nothing to cite it back to, because the error is *in* the citation.
+  So the transcript is shown, in a field the doctor can edit, before anything
+  is written from it.
 - **Code-mixing is the normal case, not the edge case.** Hindi in Devanagari and
   English clinical terms in the same sentence. The note comes out in English
   regardless, because that is what gets written in the record.
@@ -86,6 +93,50 @@ that lies about its sources once is worth nothing afterwards.
   single biggest thing here, and sample 2 shows it: the patient says *"ye wali"*
   and holds up a box; the drug name and strength come off the strip because
   nobody ever said them.
+
+## 3a. One letter, and the safety rail goes quiet
+
+This is the most useful thing I found, and I only found it because I built the
+audio path rather than arguing about it.
+
+A recorded consultation was transcribed. The patient says, in Hinglish, that
+Brufen gives them stomach burning and once made them vomit; the doctor then
+prescribes Etoricoxib — another NSAID. Sarvam heard **"Grufen"**. One letter.
+
+The note that came out was immaculate. Point form, correct sections, every
+single line carrying a `T` citation back to the transcript. The allergy was
+recorded faithfully as *"Grufen se pet mein bahut jalan hoti hai"*. And the
+safety rail said **nothing flagged**, because `grufen` is not in the NSAID
+trigger list and never will be.
+
+Correcting that one letter in the text box and writing the note again produces
+the same note with a red flag on the prescription:
+
+> Tab etoricoxib 60 is an NSAID, and this consultation states
+> "Brufen - stomach burning, vomiting".
+
+Two things follow, and both are already in this document under other headings.
+
+**It is the strongest case for §4's asymmetry.** *A flag means look. The
+absence of a flag means nothing.* Here is what the absence of a flag looks like
+when the transcript is 99.9% right: a confident, well-cited, completely silent
+note. Nothing on the page is wrong. The one thing that mattered is a consonant.
+
+**It is why the transcript is editable and why it comes first.** A scribe that
+recorded straight to a note would have produced exactly the note above, and no
+amount of provenance would have helped, because the provenance was *correct* —
+it pointed accurately at a word the patient never said. The only place this is
+catchable is in the transcript, by the doctor, before the note exists. Which is
+why the recording lands in the text box and the box says, in as many words:
+*read it before writing the note — a misheard drug name cannot be traced back
+to anything.*
+
+I have not fixed this, and I do not think it is fixable by this project.
+Fuzzy-matching drug names against the trigger list would catch `grufen` and
+would also catch a real drug whose name is one letter from an allergen, which
+is a worse failure. Sarvam's `keyterms` parameter accepts up to 50 terms and
+would bias the model toward a known drug vocabulary; that is the right fix and
+it is listed in §10 as a precondition, not claimed as done.
 
 ## 4. What I assumed about safety
 
@@ -187,6 +238,15 @@ What happens to something you paste in:
   `capabilities` endpoint reports `retention_seconds: 691200`. I did not choose
   this and cannot turn it off from here. It is the reason I would not put a real
   patient's strip through this deployment.
+- **For uploaded audio I could not establish the retention at all.** There is no
+  equivalent `capabilities` endpoint on the speech service — `/speech-to-text/
+  capabilities` returns 404 — so I have no figure to quote and will not invent
+  one. I assume a recording is kept for at least as long as an image, and treat
+  that as binding. A recording is also the most identifying thing in this
+  pipeline: a transcript can be de-identified and a strip photograph shows a
+  box, but a voice is the patient. **Do not upload a recording of a real
+  consultation to this deployment.** Everything the audio path was tested
+  against is synthesised speech, generated for this exercise.
 - The API key is server-side only. Nothing in this project is prefixed
   `NEXT_PUBLIC_`.
 
@@ -194,7 +254,8 @@ What happens to something you paste in:
 
 | Not built | Why |
 |---|---|
-| **Audio capture** | The failure mode in the research is *correction cost*, not transcription. Audio would have consumed the day that went into provenance and the safety rails. Paste proves the hard part; audio is a front end onto the same pipeline. |
+| **Live microphone recording** | Audio *upload* is built — a recording is cut up in the browser, transcribed, and dropped in the text box. Recording from the page is not. A mic needs a permission grant, a quiet room and a cooperative browser, and all three fail in a clinic for reasons that have nothing to do with the scribe. Upload gets the same evidence in with none of that. |
+| **Diarisation** | Sarvam does speaker labels on the batch endpoint, not the synchronous one this uses. The note does not currently need to know who said a thing — only that it was said — but "patient reports" versus "doctor states" is a real distinction and it is missing. |
 | **EMR integration** | No EMR to integrate with, and faking one proves nothing. |
 | **Examination quick-form** | Planned as phase 5 and cut on schedule. The examination genuinely happens in silence and this is the real gap left. |
 | **Accounts, history, multi-user** | Not the problem. |
@@ -277,13 +338,18 @@ Written out rather than discovered by you.
 
 1. A clinician-reviewed drug and allergy table, maintained, with the partiality
    in §4 removed rather than documented.
-2. A data agreement covering the third-party processing in §6, and image
-   retention either contracted away or moved to self-hosted OCR.
-3. Determinism, or an explicit review step that assumes its absence.
-4. Prospective measurement against the study's own metric — time with the
+2. A data agreement covering the third-party processing in §6, and retention
+   for **both** images and audio either contracted away or moved to self-hosted
+   models — with audio first, because a voice does not de-identify.
+3. A known drug vocabulary bound into transcription, via Sarvam's `keyterms`
+   parameter or a replacement for it, so that §3a's one-letter failure is
+   caught at the point it happens rather than left to the doctor's eye. Nothing
+   downstream can recover from it.
+4. Determinism, or an explicit review step that assumes its absence.
+5. Prospective measurement against the study's own metric — time with the
    system versus time without — on real consultations, with the result
    published whichever way it falls.
-5. The examination path, because silence is where the note is thinnest.
+6. The examination path, because silence is where the note is thinnest.
 
 Until then this is a prototype that demonstrates an argument: **a scribe
 should show its evidence, refuse to invent, and count its own cost.**

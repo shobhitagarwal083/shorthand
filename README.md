@@ -35,7 +35,7 @@ Four commitments follow, and none of them is negotiable:
 | | |
 |---|---|
 | **Point form, never prose** | `Fever ×2d, dry cough, no SOB` — not a sentence |
-| **Evidence from the whole room** | transcript, photographs of strips and reports, and a form for silent examination findings |
+| **Evidence from the whole room** | transcript, a recording, photographs of strips and reports, and a form for silent examination findings |
 | **Provenance on every line** | click any line, see the exact characters it came from |
 | **"Not stated" is a value** | a drug named without a dose renders as named-without-a-dose, never completed |
 
@@ -67,4 +67,15 @@ principle rather than a shortcut for time.
 What a transcript *does* reach, and what Sarvam retains, is set out in
 [ASSUMPTIONS.md §6](ASSUMPTIONS.md) — including that uploaded images are kept by
 Sarvam for about eight days, which is why a real patient's strip should not go
-through this deployment.
+through this deployment, and that for audio there is no published retention
+figure at all. **Do not upload a recording of a real consultation.**
+
+## Inputs
+
+Paste a transcript, or upload a recording and it will be transcribed into the
+same box. The ordering is deliberate: a recording is cut up in the browser,
+transcribed a piece at a time, and dropped into an **editable** field for the
+doctor to read before any note is written from it. [ASSUMPTIONS.md
+§3a](ASSUMPTIONS.md) has the reason, which is the most interesting thing in this
+project — a single misheard letter in a drug name silences a safety rail, and
+the transcript is the only place it can be caught.
