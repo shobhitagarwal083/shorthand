@@ -131,7 +131,45 @@ why the recording lands in the text box and the box says, in as many words:
 *read it before writing the note — a misheard drug name cannot be traced back
 to anything.*
 
-A twelve-minute recording produced a worse one. The model fell into a
+### The same failure, in a form you can run yourself
+
+Everything above asks you to take my word for it, because the audio behind it
+was never shipped. This one is in the repository and on this site, at
+[`/samples/04-knee-osteoarthritis.m4a`](https://shorthand-delta.vercel.app/samples/04-knee-osteoarthritis.m4a) —
+the same consultation, recorded. Upload it, and Saaras returns, identically on
+every run:
+
+> Osteoarthritis लग रहा है, grade 2. **Tadalafil 7**, रात में खाने के बाद, 5
+> दिन। और **Tadalafil 40**, सुबह खाली पेट, 5 दिन।
+
+The doctor said *Tab Etoricoxib 60* and *Tab Pantop 40*. This time the allergy
+came through intact — `Brufen - stomach burning, vomiting`, correctly cited —
+and what disappeared was the drug the rail exists to catch.
+
+Everything else works, which is the point. Both drugs are recorded faithfully
+and cited. Two warnings fire and both are correct: *Tadalafil 7 prescribed with
+no dose stated*, and the same for Tadalafil 40. The meter reports the note was
+about a minute and a half faster than writing it. And there is no danger flag,
+because an erectile-dysfunction drug prescribed for knee pain is not an NSAID.
+
+This is worse than `Grufen` in the way that matters. `Grufen` is not a drug, so
+a doctor skimming the note has some chance of catching a name that is not quite
+a name. `Tadalafil` is a real drug at a plausible dose, and the only thing
+marking it as wrong is that it has no business in a knee consultation. The note
+is internally consistent, fully cited, and quietly describes a prescription
+nobody wrote.
+
+Correct that one word in the box and the identical note comes back carrying the
+danger flag quoted above. Nothing about the scribe changed between the two runs.
+One word in the transcript did.
+
+For the contrast, [`/samples/01-paediatric-fever.m4a`](https://shorthand-delta.vercel.app/samples/01-paediatric-fever.m4a)
+is the same pipeline on a good day: `Syrup Calpol, 5 ml, दिन में तीन बार`
+survives word for word, and the damage lands instead on `Crocin` in the history,
+which comes back as `Crasin`. Same machinery, same conditions, and the only
+thing separating a sound note from a dangerous one is which word got mangled.
+
+A twelve-minute recording produced a third shape. The model fell into a
 repetition loop — *"Both feet up to where."* four times over — and came out of
 it with **"Both legs up to the waist"** where the patient had said *"टखने तक"*,
 up to the ankle. The note recorded *"Numbness both legs up to waist, worse at
@@ -139,16 +177,22 @@ night"*, carrying a `T` citation, pointing at words the transcript really does
 contain. Numbness to the waist is a different clinical problem from numbness to
 the ankle, and nothing on the page suggests the difference was invented.
 
-That is the more dangerous shape of the same failure. A misheard drug name at
-least leaves the name looking odd. An invented anatomical extent reads as a
-finding.
+Three shapes, then, in rising order of how little there is to notice.
+`Grufen` is not a word, and might catch an eye. `Tadalafil` is the wrong word,
+and will not. *Both legs up to the waist* is not a word at all — it is a
+finding, and there is nothing about it to look wrong unless you were in the
+room.
 
 I have not fixed this, and I do not think it is fixable by this project.
 Fuzzy-matching drug names against the trigger list would catch `grufen` and
 would also catch a real drug whose name is one letter from an allergen, which
-is a worse failure. Sarvam's `keyterms` parameter accepts up to 50 terms and
-would bias the model toward a known drug vocabulary; that is the right fix and
-it is listed in §10 as a precondition, not claimed as done.
+is a worse failure — and it would do nothing at all about `Tadalafil`, which is
+not a misspelling of anything. It is a correctly spelled, correctly dosed,
+entirely different medicine. Sarvam's `keyterms` parameter accepts up to 50
+terms and would bias the model toward a known drug vocabulary; that is the right
+fix and it is listed in §10 as a precondition, not claimed as done. Note what it
+would and would not buy: a vocabulary makes the right word likelier, and still
+offers no way to tell, afterwards, whether this particular recording got it.
 
 ## 3b. What a full-length recording actually does
 
